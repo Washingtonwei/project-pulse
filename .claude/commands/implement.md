@@ -35,7 +35,7 @@ The design was approved in `/design`, so there is **no second approval gate on i
 2. **The use case** in `docs/requirements/use-cases.md` (Grep for `### **UC-` and the ID, never read it whole): actors, trigger, pre- and postconditions, main flow, extensions, business rules, associated information, related use cases. These are the flows your tests cover.
 3. **Its FRs:** the use case's own system steps and Associated Information are its spec; add the cross-cutting FRs it depends on (the matrix's FR IDs column; `docs/CLAUDE.md` names the FR areas and the behaviors that have no FR).
 4. **Vocabulary** from `docs/requirements/project-glossary.md`, in identifiers and UI strings; no synonyms.
-5. **What is built** (`docs/traceability.md`): reuse it, never duplicate. **A redesign** is a row whose Design cell reads `(redesign pending)`; its `###` entry in the doc's `## Pending redesign` section lists the delta you build, not the area from scratch.
+5. **What is built** (`docs/traceability.md`): reuse it, never duplicate. **A redesign** is a row whose Design cell reads `(redesign pending)`, whichever `/design` mode wrote it (redesign, refactor, or legacy + change); its `###` entry in the doc's `## Pending redesign` section lists the delta you build, not the area from scratch. A row still reading `(spec ahead)` has no design for its change yet: send the developer to `/design`.
 6. **The architecture-of-record's Crosscutting Concepts, in full.** It is the one normative home of the conventions every feature follows and names the machinery to plug into. Where existing code breaks a convention, follow the convention and note the drift for the report. The SRS's Quality Attributes are acceptance criteria too.
 7. **The existing code** for the area: what to extend.
 
@@ -78,7 +78,7 @@ Within a commit, build back to front: entity and migration, repository, service 
 
 ## Phase 5: Trace it back
 
-Update the row in `docs/traceability.md`. Set **Build** from `📐 Designed` to `🟡 In progress` or `✅ Built`, and **Verify** independently from the tests you wrote: `✅ Verified` only if tests cover the main flow *and* every extension and pass, `🟡 Partial` if some are untested, `🔎 None` if none pass. Built but untested reads `✅ Built` / `🔎 None`; that honesty is the point. Fill FR IDs, Frontend, Backend, DB changes, and Tests, noting in Tests which extensions each test covers (e.g. `…(E1,E3); E2 untested`). Make sure the design doc reflects any change Phase 3 made.
+Update the row in `docs/traceability.md` by [the transition table](../../docs/traceability.md#workflows-and-state-transitions) (a new design built, or a redesign delta built). Set **Build** to `🟡 In progress` or `✅ Built`, and **Verify** independently from the tests you wrote: `✅ Verified` only if tests cover the main flow *and* every extension and pass, `🟡 Partial` if some are untested, `🔎 None` if none pass. Built but untested reads `✅ Built` / `🔎 None`; that honesty is the point. Fill FR IDs, Frontend, Backend, DB changes, and Tests; the Tests cell follows the matrix's Tests convention (test classes, then an extension summary such as `E1 E3; E2 untested`, and `Hand-checked:` for a check made by hand). Make sure the design doc reflects any change Phase 3 made.
 
 For a redesign, also delete its entry from `## Pending redesign` (and the section once empty) and the row's `(redesign pending)` marker, then set Build and Verify from the tests as above.
 

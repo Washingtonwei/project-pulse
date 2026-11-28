@@ -162,4 +162,4 @@ A design is approved by **merging a pull request**, not by a conversation. The p
 
 # **After writing a design doc**
 
-Record the work in [`../traceability.md`](../traceability.md): `/design` sets the use case's row (or, for a non-use-case requirement, its row in the non-use-case FR matrix) to `📐 Designed` (the design-of-record now exists at `design/<area>.md`), and `/implement` later fills the frontend/backend/test artifacts and flips the status (its Phase 5). That row, not this README, is the live index of which areas are designed and built.
+Record the work in [`../traceability.md`](../traceability.md): `/design` updates the use case's row (or, for a non-use-case requirement, its row in the non-use-case FR matrix) and `/implement` later fills the frontend/backend/test artifacts, each exactly as that file's [Workflows and state transitions](../traceability.md#workflows-and-state-transitions) table says for its mode (a new design, a redesign, a refactor, an as-built design, or legacy + change). That row, not this README, is the live index of which areas are designed and built.
