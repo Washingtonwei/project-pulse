@@ -66,17 +66,17 @@ class EvaluationServiceTest {
     @BeforeEach
     void setUp() {
         // Create several peer evaluation criteria
-        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (1-10)", 10.00);
+        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (0-10)", 10.00);
         criterion1.setCriterionId(1);
-        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (1-10)", 10.00);
+        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (0-10)", 10.00);
         criterion2.setCriterionId(2);
-        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (1-10)", 10.00);
+        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (0-10)", 10.00);
         criterion3.setCriterionId(3);
-        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (1-10)", 10.00);
+        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (0-10)", 10.00);
         criterion4.setCriterionId(4);
-        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (1-10)", 10.00);
+        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (0-10)", 10.00);
         criterion5.setCriterionId(5);
-        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (1-10)", 10.00);
+        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (0-10)", 10.00);
         criterion6.setCriterionId(6);
         List<Criterion> criteria = List.of(criterion1, criterion2, criterion3, criterion4, criterion5, criterion6);
 

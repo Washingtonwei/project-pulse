@@ -93,13 +93,13 @@ public class DataInitializer implements CommandLineRunner {
         instructor2.setDefaultCourse(course1);
 
         // Create peer evaluation criteria for course1
-        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (1-10)", 10.00);
-        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (1-10)", 10.00);
-        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (1-10)", 10.00);
-        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (1-10)", 10.00);
-        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (1-10)", 10.00);
-        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (1-10)", 10.00);
-        Criterion criterion7 = new Criterion("Problem-solving", "Assesses the ability to solve problems, think critically, and make decisions. (1-10)", 10.00);
+        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (0-10)", 10.00);
+        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (0-10)", 10.00);
+        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (0-10)", 10.00);
+        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (0-10)", 10.00);
+        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (0-10)", 10.00);
+        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (0-10)", 10.00);
+        Criterion criterion7 = new Criterion("Problem-solving", "Assesses the ability to solve problems, think critically, and make decisions. (0-10)", 10.00);
 
         course1.addCriterion(criterion1);
         course1.addCriterion(criterion2);
@@ -227,7 +227,7 @@ public class DataInitializer implements CommandLineRunner {
         Course course2 = new Course("CITE 30363 Web Tech", "Course project for Web Technology");
         course2.setCourseAdmin(instructor1);
 
-        Criterion criterion8 = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (1-10)", 10.00);
+        Criterion criterion8 = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (0-10)", 10.00);
         course2.addCriterion(criterion8);
 
         // Course 3

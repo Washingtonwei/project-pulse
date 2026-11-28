@@ -38,19 +38,19 @@ class CriterionServiceTest {
 
     @BeforeEach
     void setUp() {
-        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (1-10)", 10.00);
-        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (1-10)", 10.00);
-        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (1-10)", 10.00);
-        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (1-10)", 10.00);
-        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (1-10)", 10.00);
-        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (1-10)", 10.00);
+        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (0-10)", 10.00);
+        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (0-10)", 10.00);
+        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (0-10)", 10.00);
+        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (0-10)", 10.00);
+        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (0-10)", 10.00);
+        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (0-10)", 10.00);
         this.criteria = List.of(criterion1, criterion2, criterion3, criterion4, criterion5, criterion6);
     }
 
     @Test
     void testFindByCriteria() {
         // Given
-        Criterion engagementInMeetings = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (1-10)", 10.00);
+        Criterion engagementInMeetings = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (0-10)", 10.00);
 
         Map<String, String> searchCriteria = Map.of("criterion", "meetings");
         PageImpl expectedPage = new PageImpl(List.of(engagementInMeetings));
@@ -75,14 +75,14 @@ class CriterionServiceTest {
 
         // Then
         assertThat(result.getCriterion()).isEqualTo("Quality of work");
-        assertThat(result.getDescription()).isEqualTo("How do you rate the quality of this teammate's work? (1-10)");
+        assertThat(result.getDescription()).isEqualTo("How do you rate the quality of this teammate's work? (0-10)");
         assertThat(result.getMaxScore()).isEqualTo(10.00);
     }
 
     @Test
     void testSaveCriterion() {
         // Given
-        Criterion newCriterion = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (1-10)", 10.00);
+        Criterion newCriterion = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (0-10)", 10.00);
         given(this.criterionRepository.save(newCriterion)).willReturn(newCriterion);
 
         // When
@@ -90,14 +90,14 @@ class CriterionServiceTest {
 
         // Then
         assertThat(result.getCriterion()).isEqualTo("Team collaboration");
-        assertThat(result.getDescription()).isEqualTo("Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (1-10)");
+        assertThat(result.getDescription()).isEqualTo("Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (0-10)");
         assertThat(result.getMaxScore()).isEqualTo(10.00);
     }
 
     @Test
     void testUpdateCriterion() {
         // Given
-        Criterion update = new Criterion("Quality of work (updated)", "How do you rate the quality of this teammate's work? (1-10) (updated)", 9.00);
+        Criterion update = new Criterion("Quality of work (updated)", "How do you rate the quality of this teammate's work? (0-10) (updated)", 9.00);
         given(this.criterionRepository.findById(1)).willReturn(Optional.of(this.criteria.get(0)));
         given(this.criterionRepository.save(any())).willReturn(this.criteria.get(0));
 
