@@ -26,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Integration tests for Activity API endpoints")
 public class ActivityIntegrationTest extends AbstractIntegrationTest {
@@ -447,6 +448,50 @@ public class ActivityIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
                 .andExpect(jsonPath("$.message").value("No permission."))
                 .andExpect(jsonPath("$.data").value("Access Denied"));
+    }
+
+    @Test
+    @DisplayName("UC-WAR-manage-activities 8a: a new activity missing its details is refused, naming each field and what is wrong")
+    void testStudentJohnAddActivityWithMissingDetails() throws Exception {
+        // No planned hours, and an empty description
+        Map<String, Object> activityDto = new HashMap<>();
+        activityDto.put("week", "2023-W31");
+        activityDto.put("category", "DEVELOPMENT");
+        activityDto.put("activity", "Integrate Payment Gateway");
+        activityDto.put("description", "");
+        activityDto.put("actualHours", 7.5);
+        activityDto.put("status", "IN_PROGRESS");
+
+        this.mockMvc.perform(post(this.baseUrl + "/activities").contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(activityDto)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.data.description").value("activity description is required."))
+                .andExpect(jsonPath("$.data.plannedHours").value("planned hours is required."));
+    }
+
+    @Test
+    @DisplayName("UC-WAR-manage-activities 13a: an edit that blanks an activity's details is refused, naming each field, and the activity is unchanged")
+    void testStudentJohnUpdatesOwnActivityWithMissingDetails() throws Exception {
+        // Activity 1 is John's "Develop Login Feature"; this edit empties its name and drops its status
+        Map<String, Object> activityDto = new HashMap<>();
+        activityDto.put("week", "2023-W31");
+        activityDto.put("category", "DEVELOPMENT");
+        activityDto.put("activity", "");
+        activityDto.put("description", "Implement login functionality for the application");
+        activityDto.put("plannedHours", 12.0);
+        activityDto.put("actualHours", 10.5);
+
+        this.mockMvc.perform(put(this.baseUrl + "/activities/1").contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(activityDto)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.data.activity").value("activity is required."))
+                .andExpect(jsonPath("$.data.status").value("status is required."));
+
+        this.mockMvc.perform(get(this.baseUrl + "/activities/1").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.data.activity").value("Develop Login Feature"))
+                .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
     }
 
     @Test
