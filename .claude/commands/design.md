@@ -39,9 +39,9 @@ Every run is one of five modes, decided by two questions: does a design-of-recor
 | **As-built** | Design `legacy`, and no change is wanted | captures the design the code already embodies; ends at the merge |
 | **Legacy + change** | Design `legacy`, and a redesign or refactor is wanted (usually `legacy (spec ahead)`) | an as-built baseline, then the delta on top, in one pull request |
 
-If the Design cell and the developer's request disagree (a `legacy` row the developer calls a redesign), ask.
+A Design cell citing `design/architectural-design.md#…` (platform machinery such as `FR-SEC-*`) counts as a design-of-record, so the redesign and refactor modes apply, under the platform-tier rule in Phase 3: flag and confirm first. If the Design cell and the developer's request disagree (a `legacy` row the developer calls a redesign), ask.
 
-**No argument?** Ask which use case to design, or list candidates: rows of either matrix whose Build is `❌ Not started`, leaving out use cases with a `**Status:**` line (Deferred, Tabled), plus every row whose Design cell carries `(spec ahead)`, in **Release** order (earliest first, `Later` last).
+**No argument?** Ask which use case to design, or list candidates: rows of either matrix whose Build is `❌ Not started`, leaving out use cases with a `**Status:**` line (Deferred, Tabled), plus every row whose Build is `🔬 Problem-validated` (firmed, design still owed) or whose Design cell carries `(spec ahead)`, in **Release** order (earliest first, `Later` last).
 
 Work in phases. **Stop for approval after Phase 2, before writing the design doc.**
 
@@ -54,7 +54,7 @@ Read widely and skeptically; note anything that looks off for Phase 2.
 3. **Vocabulary** from `docs/requirements/project-glossary.md`. Use the defined terms in identifiers and prose; no synonyms.
 4. **What exists, and the mode.** Check `docs/traceability.md` for the row and `docs/design/` for the area doc; extend, never duplicate (one doc per area, revised in place). Name the mode (*The five modes*):
    - **As-built and legacy + change:** the foundation, performance tracking, and much of RAM predate this workflow. Read the code (step 7) and capture the design it already embodies (real class boundaries, flow, schema, decisions), not a fresh design the code would contradict. Each place the code departs from the spec is an open question for Phase 2.
-   - **Redesign, refactor, and legacy + change:** read the current design (or the as-built baseline) and its code; Phase 2 leads with what changes. A spec change comes first (`docs/methodology.md` Phase D): if it has not merged, make it on this branch as the first commit and run `/spec-build`.
+   - **Redesign, refactor, and legacy + change:** read the current design (or the as-built baseline) and its code; Phase 2 leads with what changes. A spec change comes first (`docs/methodology.md` Phase D): if it has not merged, make it on this branch as the first commit and run `/spec-build` (for legacy + change, the baseline and the delta follow it; see Phase 3).
 5. **Cross-cutting behavior to reuse, not reinvent:** the subsystem tables in the architecture-of-record (locking, collaboration, validation, notifications, the course/section/team/auth model, and the rest).
 6. **The Level-1 frame.** In `docs/design/architectural-design.md`, cite (never redraw) the Container Diagram and Architectural Conventions, plus the RAM component view and the subsystems the area plugs into. From the SRS: Design & Implementation Constraints, Operating Environment, Assumptions & Dependencies, the Business Domain Model (entities and tables must align), Quality Attributes (non-functional acceptance criteria even when no step names them), and Software Interfaces for AI/CFG/EXP. Treat them as binding but fallible: flag a stale constraint rather than obey it. Fit the one Project Pulse architecture; never invent a parallel one.
 7. **The existing code** for the area (views, store, api; controller, service, repository, entity; migrations). Extend it, never shadow it.
@@ -82,7 +82,7 @@ Present the design for approval before writing the doc; this is where the shape 
 
 Write or revise `docs/design/<area>.md` (the lowercase area code) by the README's skeleton and rules: one doc per area, revised in place (append the IDs to *Realizes / Depends*, append a sequence per new flow, edit the area-wide overview, class, and ER diagrams), cite never restate, lean.
 
-- **Legacy + change takes two commits:** the as-built baseline first, then the delta (the doc revised in place plus the `## Pending redesign` entry). The reviewer then sees the change as a diff against what the code does today.
+- **Legacy + change takes its commits in one order:** any unmerged spec fix, then the as-built baseline, then the delta (the doc revised in place plus the `## Pending redesign` entry). The reviewer then sees the change as a diff against what the code does today.
 
 - **Fold an approved Level-1 change into the architecture-of-record** in this run (the RAM component diagram, the subsystems table, the affected prose), then run `/spec-build`. Only a change approved in Phase 2; never a silent one.
 - **The platform-tier sections** (context and container views, conventions, deployment), which every module inherits, are never rewritten by a `/design` run: flag the change and confirm first.

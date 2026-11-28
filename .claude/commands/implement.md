@@ -7,7 +7,7 @@ argument-hint: <UC-ID> | <subsystem> | <FR-ID>  (e.g. /implement UC-DOC-create-u
 
 Take the target named in `$ARGUMENTS` (a use case such as `UC-DOC-create-use-case`, or a subsystem or non-use-case FR, see below) and drive it from its **design-of-record** to working, tested code. This is the second build stage: `/design` wrote the Level-2 doc under `docs/design/`; this command builds it. The use case is the contract, the linked FRs are the acceptance criteria, the glossary fixes the vocabulary, and the **design doc is the how**.
 
-**Precondition: the design exists.** Confirm `docs/design/<area>.md` covers this target: the row reads `📐 Designed`, or its Design cell carries `(redesign pending)`, or the doc's *Realizes* header lists it. **If not, stop and send the developer to `/design`** (or offer to switch to designing). Never design on the fly in the code stage.
+**Precondition: the design exists.** Confirm there is something approved to build: the row reads `📐 Designed`, or its Design cell carries `(redesign pending)`. A design doc whose *Realizes* header lists the target is not enough on its own; an as-built design lists what is already built and has nothing to implement. **If not, stop and send the developer to `/design`** (or offer to switch to designing). Never design on the fly in the code stage.
 
 **Precondition: a fresh session.** The build reads the merged design, not the conversation that produced it. If this session carries the `/design` conversation or unrelated work, ask the developer to `/clear` and start again. Anything the documents leave unanswered is a design gap: ask, fix `docs/design/<area>.md` on this branch (Phase 3, step 4), and name it under Reviewer focus. The session continues across the trunk pause; clearing happens between gates, not within one.
 
@@ -78,9 +78,9 @@ Within a commit, build back to front: entity and migration, repository, service 
 
 ## Phase 5: Trace it back
 
-Update the row in `docs/traceability.md` by [the transition table](../../docs/traceability.md#workflows-and-state-transitions) (a new design built, or a redesign delta built). Set **Build** to `🟡 In progress` or `✅ Built`, and **Verify** independently from the tests you wrote: `✅ Verified` only if tests cover the main flow *and* every extension and pass, `🟡 Partial` if some are untested, `🔎 None` if none pass. Built but untested reads `✅ Built` / `🔎 None`; that honesty is the point. Fill FR IDs, Frontend, Backend, DB changes, and Tests; the Tests cell follows the matrix's Tests convention (test classes, then an extension summary such as `E1 E3; E2 untested`, and `Hand-checked:` for a check made by hand). Make sure the design doc reflects any change Phase 3 made.
+Update the row in `docs/traceability.md` by [the transition table](../../docs/traceability.md#workflows-and-state-transitions) (a new design built, or a redesign delta built). Set **Build** from the code alone, `🟡 In progress` or `✅ Built` (a refactor leaves it as it was), and **Verify** independently from the tests you wrote: `✅ Verified` only if tests cover the main flow *and* every extension and pass, `🟡 Partial` if some are untested, `🔎 None` if none pass. Built but untested reads `✅ Built` / `🔎 None`; that honesty is the point. Fill FR IDs, Frontend, Backend, DB changes, and Tests; the Tests cell follows the matrix's Tests convention (test classes, then an extension summary such as `E1 E3; E2 untested`, and `Hand-checked:` for a check made by hand). Make sure the design doc reflects any change Phase 3 made.
 
-For a redesign, also delete its entry from `## Pending redesign` (and the section once empty) and the row's `(redesign pending)` marker, then set Build and Verify from the tests as above.
+For a redesign, also delete its entry from `## Pending redesign` (and the section once empty) and the row's `(redesign pending)` marker, then set Build from the code and Verify from the tests as above.
 
 If the build showed the use case or an FR is wrong, incomplete, or contradictory, propose the doc edit (`docs/CLAUDE.md`, then `/spec-build`).
 
