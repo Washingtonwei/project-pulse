@@ -820,4 +820,81 @@ public class EvaluationIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("The ratings are not valid. Please make sure all criteria in the rubric are rated and each criterion is rated only once."));
     }
 
+    @Test
+    @DisplayName("UC-EVA-submit-evaluation 4a: a submission that skips a rubric criterion is refused")
+    void testStudentJohnAddEvaluationWithASkippedCriterion() throws Exception {
+        // Five ratings for a six-criterion rubric: criterion 6 is missing
+        List<RatingDto> ratingDtos = List.of(
+                new RatingDto(null, 1, 4.0),
+                new RatingDto(null, 2, 9.0),
+                new RatingDto(null, 3, 7.0),
+                new RatingDto(null, 4, 10.0),
+                new RatingDto(null, 5, 5.0)
+        );
+        givenTodayIs(LocalDate.of(2023, 9, 15)); // 2023-W37, so 2023-W36 is the week open for evaluation
+
+        PeerEvaluationDto peerEvaluationDto = new PeerEvaluationDto(null, "2023-W36", 4, "John Smith", 5, "Eric Hudson", ratingDtos, 35.0, "Good job", "Keep it up", null, null);
+
+        this.mockMvc.perform(post(this.baseUrl + "/evaluations").contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(peerEvaluationDto)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("The ratings are not valid. Please make sure all criteria in the rubric are rated and each criterion is rated only once."));
+    }
+
+    @Test
+    @DisplayName("UC-EVA-submit-evaluation 4a: a score above the criterion's maximum is refused")
+    void testStudentJohnAddEvaluationWithAScoreAboveTheMaximum() throws Exception {
+        // Every seeded criterion has a maximum of 10; criterion 4 is scored 11
+        List<RatingDto> ratingDtos = List.of(
+                new RatingDto(null, 1, 4.0),
+                new RatingDto(null, 2, 9.0),
+                new RatingDto(null, 3, 7.0),
+                new RatingDto(null, 4, 11.0),
+                new RatingDto(null, 5, 5.0),
+                new RatingDto(null, 6, 6.0)
+        );
+        givenTodayIs(LocalDate.of(2023, 9, 15)); // 2023-W37, so 2023-W36 is the week open for evaluation
+
+        PeerEvaluationDto peerEvaluationDto = new PeerEvaluationDto(null, "2023-W36", 4, "John Smith", 5, "Eric Hudson", ratingDtos, 42.0, "Good job", "Keep it up", null, null);
+
+        // The refusal's message states the range but not which criterion broke it, so only the refusal is held here
+        this.mockMvc.perform(post(this.baseUrl + "/evaluations").contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(peerEvaluationDto)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT));
+    }
+
+    @Test
+    @DisplayName("UC-EVA-submit-evaluation 4a: an edit with a negative score is refused, and the stored scores are unchanged")
+    void testEvaluatorJohnUpdatesOwnEvaluationWithANegativeScore() throws Exception {
+        List<RatingDto> ratingDtos = List.of(
+                new RatingDto(null, 1, -1.0),
+                new RatingDto(null, 2, 9.0),
+                new RatingDto(null, 3, 7.0),
+                new RatingDto(null, 4, 10.0),
+                new RatingDto(null, 5, 5.0),
+                new RatingDto(null, 6, 6.0)
+        );
+        givenTodayIs(LocalDate.of(2023, 8, 8)); // 2023-W32, so evaluation 1 (2023-W31) is still editable
+
+        PeerEvaluationDto peerEvaluationDto = new PeerEvaluationDto(1, "2023-W31", 4, "John Smith", 5, "Eric Hudson", ratingDtos, 36.0, "Good job", "Keep it up", null, null);
+
+        this.mockMvc.perform(put(this.baseUrl + "/evaluations/1").contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(peerEvaluationDto)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT));
+
+        // Evaluation 1 is John's evaluation of Eric (evaluatee 5) for 2023-W31
+        this.mockMvc.perform(get(this.baseUrl + "/evaluations/evaluators/4/week/2023-W31").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.data[?(@.evaluateeId == 5)].ratings[*].actualScore", Matchers.hasSize(6)))
+                .andExpect(jsonPath("$.data[?(@.evaluateeId == 5)].ratings[*].actualScore", Matchers.everyItem(Matchers.greaterThanOrEqualTo(0.0))));
+    }
+
+    private void givenTodayIs(LocalDate date) {
+        Clock fixedClock = Clock.fixed(date.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        given(this.clock.instant()).willReturn(fixedClock.instant());
+        given(this.clock.getZone()).willReturn(fixedClock.getZone());
+    }
+
 }
