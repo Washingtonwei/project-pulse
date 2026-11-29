@@ -77,7 +77,6 @@
 
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import axios from 'axios'
 import Tagify from '@yaireo/tagify'
 import '@yaireo/tagify/dist/tagify.css' // Don't forget to import the CSS file
 import { sendEmailInvitationsToStudents, inviteOrAddInstructors } from '@/apis/section'
@@ -191,12 +190,13 @@ async function sendInvitations() {
       summaryData.value = response.data
       showSummary.value = true
     }
-  } catch (error) {
+  } catch (error: any) {
     // The server's own check (4a) refused the batch: a 400 whose data lists the malformed entries. The interceptor
     // has already toasted its message, so the entries are listed and marked here with no second toast. This is
     // reached only by an entry the page's pattern let through, which the two copies of the pattern should prevent.
-    const data = axios.isAxiosError(error) ? error.response?.data?.data : undefined
-    if (axios.isAxiosError(error) && error.response?.status === 400 && Array.isArray(data)) {
+    // A network error has no response, so both reads below are undefined and it takes the else branch.
+    const data = error?.response?.data?.data
+    if (error?.response?.status === 400 && Array.isArray(data)) {
       malformedEntries.value = data
       markMalformedTags(data)
     } else {
