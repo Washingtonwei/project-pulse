@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
@@ -240,6 +242,18 @@ class UserInvitationServiceTest {
 
         // Then
         assertThat(result.get("invited")).containsExactly("v.gordon@abc.edu");
+    }
+
+    @Test
+    void testSendEmailInvitationsTrimsALongRunOfSpacesInLinearTime() {
+        // Given: the input CodeQL flagged for the regex ^\s+|\s+$, which retries \s+$ from every position in a run of
+        // spaces: "a", 100,000 spaces, "b". Quadratic trimming takes seconds on it; a scan from each end, microseconds.
+        String entry = "a" + " ".repeat(100_000) + "b";
+
+        // When and then: refused as malformed (it holds spaces inside), and well within the limit
+        Throwable thrown = assertTimeoutPreemptively(Duration.ofSeconds(2),
+                () -> catchThrowable(() -> this.userInvitationService.sendEmailInvitations(1, 2, List.of(entry), "student")));
+        assertThat(thrown).isInstanceOf(InvalidEmailAddressesException.class);
     }
 
     @Test
