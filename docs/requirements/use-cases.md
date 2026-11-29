@@ -2228,17 +2228,17 @@ Report generating algorithm: N/A
 
 **Priority:** High
 **Frequency of Use:** Approximately 35-40 users, 1 usage per week.
-**Business Rules:** BR-team-scoped-access (the student evaluates the members of a team she belongs to, and no other team), BR-team-assignment-required (only a student assigned to a team submits one), BR-active-weeks, BR-evaluation-editable-until-close, BR-evaluation-submission-window, BR-evaluation-private-comment
+**Business Rules:** BR-team-scoped-access (the student evaluates the members of a team she belongs to, and no other team), BR-team-assignment-required (only a student assigned to a team submits one), BR-active-weeks, BR-evaluation-editable-until-close, BR-evaluation-submission-window, BR-evaluation-private-comment, BR-submission-owed (she has not submitted until every active member of her team is evaluated)
 
 **Associated Information:**
 
 Details:
-- Every team member MUST be evaluated.
-- Scores MUST be integers.
+- Every member of her team, herself included, is to be evaluated. The page gives her one evaluation for each team member, and until every active member is evaluated she has not submitted (BR-submission-owed).
+- A score is a number from 0 to the criterion's maximum score, and need not be whole. A score outside that range is refused (4a).
 
 Example (each team member, self included, is evaluated on every rubric criterion):
 
-| student | Quality of work — How do you rate the quality of this teammate's work? (1-10) | … | Public comments | Private comments |
+| student | Quality of work — How do you rate the quality of this teammate's work? (0-10) | … | Public comments | Private comments |
 | ---- | ---- | ---- | ---- | ---- |
 | John Doe | 8 | … | … | … |
 | Lily Fisher | 10 | … | … | … |

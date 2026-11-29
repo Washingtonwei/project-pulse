@@ -105,7 +105,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Find peer evaluation criterion successfully"))
                 .andExpect(jsonPath("$.data.criterionId").value(1))
                 .andExpect(jsonPath("$.data.criterion").value("Quality of work"))
-                .andExpect(jsonPath("$.data.description").value("How do you rate the quality of this teammate's work? (1-10)"))
+                .andExpect(jsonPath("$.data.description").value("How do you rate the quality of this teammate's work? (0-10)"))
                 .andExpect(jsonPath("$.data.maxScore").value(10));
     }
 
@@ -122,7 +122,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
         // Given
         Map<String, String> criterionDto = new HashMap<>();
         criterionDto.put("criterion", "New Criterion");
-        criterionDto.put("description", "Description of the criterion. (1-10)");
+        criterionDto.put("description", "Description of the criterion. (0-10)");
         criterionDto.put("maxScore", "10");
 
         String json = this.jsonMapper.writeValueAsString(criterionDto);
@@ -134,7 +134,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Add peer evaluation criterion successfully"))
                 .andExpect(jsonPath("$.data.criterionId").isNotEmpty())
                 .andExpect(jsonPath("$.data.criterion").value("New Criterion"))
-                .andExpect(jsonPath("$.data.description").value("Description of the criterion. (1-10)"))
+                .andExpect(jsonPath("$.data.description").value("Description of the criterion. (0-10)"))
                 .andExpect(jsonPath("$.data.maxScore").value(10))
                 .andExpect(jsonPath("$.data.courseId").value(1));
     }
@@ -144,7 +144,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
         // Given
         Map<String, String> criterionDto = new HashMap<>();
         criterionDto.put("criterion", "Quality of work (updated)");
-        criterionDto.put("description", "How do you rate the quality of this teammate's work? (1-10)");
+        criterionDto.put("description", "How do you rate the quality of this teammate's work? (0-10)");
         criterionDto.put("maxScore", "10");
         String json = this.jsonMapper.writeValueAsString(criterionDto);
 
@@ -155,7 +155,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.message").value("Update peer evaluation criterion successfully"))
                 .andExpect(jsonPath("$.data.criterionId").value(1))
                 .andExpect(jsonPath("$.data.criterion").value("Quality of work (updated)"))
-                .andExpect(jsonPath("$.data.description").value("How do you rate the quality of this teammate's work? (1-10)"))
+                .andExpect(jsonPath("$.data.description").value("How do you rate the quality of this teammate's work? (0-10)"))
                 .andExpect(jsonPath("$.data.maxScore").value(10))
                 .andExpect(jsonPath("$.data.courseId").value(1));
     }
@@ -165,7 +165,7 @@ class CriterionIntegrationTest extends AbstractIntegrationTest {
         // Given
         Map<String, String> criterionDto = new HashMap<>();
         criterionDto.put("criterion", "Quality of work (updated)");
-        criterionDto.put("description", "How do you rate the quality of this teammate's work? (1-10)");
+        criterionDto.put("description", "How do you rate the quality of this teammate's work? (0-10)");
         criterionDto.put("maxScore", "10");
         String json = this.jsonMapper.writeValueAsString(criterionDto);
 

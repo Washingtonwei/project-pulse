@@ -45,12 +45,12 @@ class RubricServiceTest {
     @BeforeEach
     void setUp() {
         // Create several peer evaluation criteria
-        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (1-10)", 10.00);
-        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (1-10)", 10.00);
-        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (1-10)", 10.00);
-        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (1-10)", 10.00);
-        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (1-10)", 10.00);
-        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (1-10)", 10.00);
+        Criterion criterion1 = new Criterion("Quality of work", "How do you rate the quality of this teammate's work? (0-10)", 10.00);
+        Criterion criterion2 = new Criterion("Productivity", "How productive is this teammate? (0-10)", 10.00);
+        Criterion criterion3 = new Criterion("Initiative", "How proactive is this teammate? (0-10)", 10.00);
+        Criterion criterion4 = new Criterion("Courtesy", "Does this teammate treat others with respect? (0-10)", 10.00);
+        Criterion criterion5 = new Criterion("Open-mindedness", "How well does this teammate handle criticism of their work? (0-10)", 10.00);
+        Criterion criterion6 = new Criterion("Engagement in meetings", "How is this teammate's performance during meetings? (0-10)", 10.00);
         Set<Criterion> criteria = Set.of(criterion1, criterion2, criterion3, criterion4, criterion5, criterion6);
 
         // Create a rubric with the criteria
@@ -131,7 +131,7 @@ class RubricServiceTest {
     @Test
     void testAddCriterionToRubric() {
         // Given
-        Criterion criterion7 = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (1-10)", 10.00);
+        Criterion criterion7 = new Criterion("Team collaboration", "Assesses the effectiveness of team interactions, including communication, participation, contribution to discussions, willingness to help others, and overall teamwork dynamics. (0-10)", 10.00);
         criterion7.setCriterionId(7);
 
         given(this.rubricRepository.findById(1)).willReturn(Optional.of(this.rubric));
