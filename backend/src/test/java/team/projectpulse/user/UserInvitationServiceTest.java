@@ -16,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +24,6 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
@@ -228,32 +226,6 @@ class UserInvitationServiceTest {
                 .containsExactly("john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
         // And the whole batch was refused before anything ran: not even the good address was looked up, saved or sent
         verifyNoInteractions(this.userRepository, this.userInvitationRepository, this.emailService);
-    }
-
-    @Test
-    void testSendEmailInvitationsTrimsANoBreakSpaceBeforeTheCheck() {
-        // Given: an address pasted from a web page, carrying a no-break space (U+00A0), which String.trim() and
-        // strip() both keep. The invite form's JavaScript trim() removes it, so the server must too, or the two
-        // sides disagree. An entry of nothing but a no-break space is empty once trimmed, and dropped.
-        List<String> emails = List.of(" v.gordon@abc.edu ", " ");
-
-        // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, emails, "student");
-
-        // Then
-        assertThat(result.get("invited")).containsExactly("v.gordon@abc.edu");
-    }
-
-    @Test
-    void testSendEmailInvitationsTrimsALongRunOfSpacesInLinearTime() {
-        // Given: the input CodeQL flagged for the regex ^\s+|\s+$, which retries \s+$ from every position in a run of
-        // spaces: "a", 100,000 spaces, "b". Quadratic trimming takes seconds on it; a scan from each end, microseconds.
-        String entry = "a" + " ".repeat(100_000) + "b";
-
-        // When and then: refused as malformed (it holds spaces inside), and well within the limit
-        Throwable thrown = assertTimeoutPreemptively(Duration.ofSeconds(2),
-                () -> catchThrowable(() -> this.userInvitationService.sendEmailInvitations(1, 2, List.of(entry), "student")));
-        assertThat(thrown).isInstanceOf(InvalidEmailAddressesException.class);
     }
 
     @Test

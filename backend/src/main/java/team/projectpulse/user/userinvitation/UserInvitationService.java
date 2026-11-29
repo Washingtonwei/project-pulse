@@ -14,7 +14,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -26,9 +25,8 @@ public class UserInvitationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserInvitationService.class);
 
-    // The same pattern as EMAIL_ADDRESS_PATTERN in the frontend's utils/emailAddress.ts. UNICODE_CHARACTER_CLASS makes
-    // \s match what JavaScript's \s matches, a no-break space included, so both sides give one answer for one entry.
-    private static final Pattern EMAIL_ADDRESS_PATTERN = Pattern.compile("^[^\\s@;]+@[^\\s@;]+$", Pattern.UNICODE_CHARACTER_CLASS);
+    // The same pattern as EMAIL_ADDRESS_PATTERN in the frontend's utils/emailAddress.ts
+    private static final Pattern EMAIL_ADDRESS_PATTERN = Pattern.compile("^[^\\s@;]+@[^\\s@;]+$");
 
     private final UserInvitationRepository userInvitationRepository;
     private final EmailService emailService;
@@ -147,16 +145,12 @@ public class UserInvitationService {
         List<String> failedEmails = new ArrayList<>();
         List<String> skippedEmails = new ArrayList<>(); // Reported to the caller under "alreadyExists"
 
-        // Trimmed first, because these arrive pasted from a class roster. Neither String.trim() nor strip() is used:
-        // both keep a no-break space (U+00A0), which JavaScript's trim() removes, so " v.gordon@abc.edu" with a
-        // no-break space pasted from a web page would pass on the invite form and be refused here.
-        // trimLikeJavaScript removes what JavaScript's trim() removes.
-        // Null entries are dropped before trimming and empty ones after: the body is an unvalidated List<String>, so
-        // a null in it would throw here, outside the per-address isolation below, and take the whole batch down.
+        // Trimmed first, because these arrive pasted from a class roster.
+        // Null and blank entries are dropped rather than trimmed: the body is an unvalidated List<String>, so a null
+        // in it would throw here, outside the per-address isolation below, and take the whole batch down.
         List<String> trimmedEmails = emails.stream()
-                .filter(Objects::nonNull)
-                .map(UserInvitationService::trimLikeJavaScript)
-                .filter(email -> !email.isEmpty())
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::strip)
                 .toList();
 
         // The format check runs on the trimmed entries, before lowercasing, so a refusal names each entry as the
@@ -212,39 +206,6 @@ public class UserInvitationService {
         result.put("failed", failedEmails);
         result.put("alreadyExists", skippedEmails);
         return result;
-    }
-
-    /**
-     * Removes leading and trailing whitespace as JavaScript's {@code trim()} does, so the server and the invite form
-     * agree on each entry. For example, {@code " v.gordon@abc.edu "} (a no-break space, then a space) becomes
-     * {@code "v.gordon@abc.edu"}, where {@code String.strip()} would keep the no-break space. A space inside an entry,
-     * as in {@code "john.doe@tcu.edu f.smith@tcu.edu"}, is never touched; the format check refuses that entry.
-     *
-     * <p>A scan from each end, not the regex {@code ^\s+|\s+$}: the body is a plain list any client can send, and that
-     * regex retries {@code \s+$} from every position in a run of spaces, so one entry of {@code "a"}, 100,000 spaces,
-     * and {@code "b"} costs quadratic time (CodeQL's polynomial regular expression alert). Each character here is read
-     * at most once.
-     */
-    private static String trimLikeJavaScript(String entry) {
-        int start = 0;
-        int end = entry.length();
-        while (start < end && isJavaScriptWhitespace(entry.charAt(start))) {
-            start++;
-        }
-        while (end > start && isJavaScriptWhitespace(entry.charAt(end - 1))) {
-            end--;
-        }
-        return entry.substring(start, end);
-    }
-
-    /**
-     * True for what JavaScript's {@code trim()} removes: {@code isWhitespace} covers tab, line feed, and the space
-     * separators except the no-break ones; {@code isSpaceChar} adds those (U+00A0, U+2007, U+202F); and U+FEFF is the
-     * byte order mark a pasted file can start with. The one difference: {@code isWhitespace} also counts the control
-     * characters U+001C to U+001F, which JavaScript keeps and no typed roster holds.
-     */
-    private static boolean isJavaScriptWhitespace(char c) {
-        return Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '﻿';
     }
 
     /**

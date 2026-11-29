@@ -6,8 +6,7 @@
 export const EMAIL_ADDRESS_PATTERN = /^[^\s@;]+@[^\s@;]+$/
 
 /**
- * Trims each entry and drops the empty ones, the way the server does before it checks the format. A no-break space
- * counts as a space here, as it does on the server.
+ * Trims each entry and drops the empty ones, the way the server does before it checks the format.
  *
  * For example, [' A.Lee@abc.edu ', '', 'a.lee@abc.edu'] becomes ['A.Lee@abc.edu', 'a.lee@abc.edu']: the case is kept,
  * so an entry the server refuses is listed as the course admin typed it.
