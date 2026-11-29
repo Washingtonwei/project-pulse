@@ -25,7 +25,9 @@ public class UserInvitationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserInvitationService.class);
 
-    // The same pattern as EMAIL_ADDRESS_PATTERN in the frontend's utils/emailAddress.ts
+    // Written as EMAIL_ADDRESS_PATTERN in the frontend's utils/emailAddress.ts is, but Java's \s is ASCII whitespace
+    // only, while JavaScript's also covers characters such as a no-break space. The page trims and checks first, so
+    // that gap reaches only a client that skips the page.
     private static final Pattern EMAIL_ADDRESS_PATTERN = Pattern.compile("^[^\\s@;]+@[^\\s@;]+$");
 
     private final UserInvitationRepository userInvitationRepository;

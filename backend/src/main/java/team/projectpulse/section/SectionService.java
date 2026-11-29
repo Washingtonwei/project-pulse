@@ -179,7 +179,7 @@ public class SectionService {
             // written there, and the buckets reported back all speak about the same string. Without this the
             // comparison below misses: the service answers with the normalized address while this loop still
             // holds what the course admin typed, and a successful invitation is reported as a failure.
-            String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+            String email = rawEmail.strip().toLowerCase(Locale.ROOT);
 
             // Check if user with this email already exists
             PeerEvaluationUser existingUser = this.userRepository.findByEmail(email).orElse(null);
