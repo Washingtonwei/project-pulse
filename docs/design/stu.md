@@ -3,7 +3,7 @@
 > Realizes: UC-STU-invite-students
 > Depends on: BR-invitations-admin-only, AS-new-student-accounts, AS-one-section-per-student, CO-ferpa
 > See: [use cases](../requirements/use-cases.md#student), [architectural-design.md](architectural-design.md#shared-foundation-components) (shared-foundation component view, Crosscutting Concepts)
-> Captured as built against `main` at `51f5ce9` (2026-11-28), then redesigned for the format check and the count (OI-91); the delta is in [Pending redesign](#pending-redesign) until it is built.
+> Captured as built against `main` at `51f5ce9` (2026-11-28), then redesigned for the format check and the count (OI-91) and built to that redesign.
 
 ## Overview
 
@@ -26,7 +26,9 @@ classDiagram
     class emailAddress {
         <<frontend, utils, new>>
         EMAIL_ADDRESS_PATTERN
-        normalizeEmailAddresses(entries)
+        trimEmailAddresses(entries)
+        findMalformedEmailAddresses(entries)
+        countDistinctEmailAddresses(entries)
     }
     class SectionController {
         <<section>>
@@ -87,7 +89,7 @@ sequenceDiagram
     participant E as EmailService
     CA->>F: types addresses, a semicolon ends each tag (steps 2-4)
     CA->>F: Confirm
-    F->>F: normalizeEmailAddresses, then test each against the pattern (step 5)
+    F->>F: trimEmailAddresses, then findMalformedEmailAddresses (step 5)
     alt an entry is malformed (4a)
         F-->>CA: the bad tags are marked and listed, input kept (4a1, 4a2)
     else every entry is well formed
@@ -146,9 +148,9 @@ N is the number of distinct addresses left after spaces, empty entries, and repe
 - **The check runs on the page and on the server; the server is the authority.** The page marks each bad tag where it sits, which is the "location" 4a1 asks for. The server repeats the check because the body is a plain list any client can send ("validate what comes from outside and refuse what fails"). Rejected: the page alone, which leaves the route unguarded, and the server alone, which can only answer after a round trip with a list. The cost is two copies of one pattern, in `utils/emailAddress.ts` and `UserInvitationService`; both sides test the same examples, taken from the use case.
 - **An explicit check, not Bean Validation on the list.** Rejected: `@Valid` with `List<@Email String>`. It runs before normalization, so an address pasted with a leading space would be refused, contradicting the Associated Information; and it raises `HandlerMethodValidationException`, which `ExceptionHandlerAdvice` does not answer as a 400 today.
 - **The pattern is the simplest that rejects the spec's bad examples.** One `@`, at least one character on each side, and no whitespace or `;` anywhere: `^[^\s@;]+@[^\s@;]+$`. That refuses `john.doe.tcu.edu` and `john.doe@tcu.edu f.smith@tcu.edu` and accepts every good example. Rejected: requiring a dot in the domain, or a full RFC 5322 check, since nothing in the spec or the seed data needs either. It would be insufficient if typos like `j.smith@tcu` became common; today such an address passes, bounces or not, and shows up under 8a or the pending invitations.
-- **Validate trimmed, report as typed.** The check runs after trimming and dropping empty entries but before lowercasing, so the refusal lists each entry as the course admin typed it. The page sends what was typed (trimmed, not lowercased), so that list means something to the course admin. The data is a bare list of strings, in input order, each malformed entry once. Both sides trim and test whitespace the same way: the server uses `String.strip()` and compiles the pattern with `UNICODE_CHARACTER_CLASS`, which match JavaScript's `trim()` and `\s`, so a roster pasted with a no-break space gets the same answer on both sides.
+- **Validate trimmed, report as typed.** The check runs after trimming and dropping empty entries but before lowercasing, so the refusal lists each entry as the course admin typed it. The page sends what was typed (trimmed, not lowercased), so that list means something to the course admin. The data is a bare list of strings, in input order, each malformed entry once. The server trims with `String.strip()` and the page with JavaScript's `trim()`. They differ only on characters such as a no-break space, which no roster in the spec or the seed data holds. Rejected: matching JavaScript's trim exactly, more code for a case no one has seen; and a trim regex `^\s+|\s+$`, which takes quadratic time on a long run of spaces (CodeQL).
 - **Every tag stays in the input until the course admin removes it.** On Confirm the form reads `tagify.value`, then marks the tags that fail. Rejected: Tagify's `pattern` option, which by default drops a failing tag and fires `invalid` instead of `add`. That would lose the input 4a2 says the course admin corrects, and the check would see only the good tags and send a partial batch. Also rejected: the form's own list fed by the `add` and `remove` callbacks, which an in-place edit of a tag does not update.
-- **`normalizeEmailAddresses` lowercases only to drop repeats and to count.** `A.Lee@abc.edu` and `a.lee@abc.edu` count once, as the server invites them once, but the list sent is the typed entries.
+- **`countDistinctEmailAddresses` lowercases only to drop repeats and to count.** `A.Lee@abc.edu` and `a.lee@abc.edu` count once, as the server invites them once, but the list sent is the typed entries.
 - **The count is computed on the page.** Rejected: a dry-run route that could also report 8b before sending. Step 6 asks only for the number, and a second contract is not worth it for a use case run once a year.
 
 ## Data model
@@ -178,14 +180,3 @@ Authorization by the foundation's `SectionOwnershipAuthorizationManager`; mail b
 
 - **Each email goes out before its row commits,** so a link clicked mid-batch is refused until the batch ends (OI-53). The format check runs before the loop, so it adds nothing to that window.
 - **`courseId` comes from the caller, and the address is not encoded in the link** (OI-95). The pattern accepts a `+`, which the link would turn into a space; no seeded or TCU address has one.
-
-## Pending redesign
-
-### UC-STU-invite-students
-
-- **Trigger:** spec PR #188 (`005050e`, OI-91) kept the format check and the count and dropped the message preview and personalization. Behavior changes.
-- **Interactions that change:** the page checks and counts before it sends, and asks a second time (steps 5 to 7); the server refuses a batch holding a malformed entry before saving or sending anything (4a).
-- **Components:** `InviteUsersForm.vue`: on Confirm, read `tagify.value` and mark the failing tags (no Tagify `pattern` option); an input with nothing left after normalizing keeps today's "Please enter at least one email address" message; the confirmation step is an `ElMessageBox.confirm` with Send and Back to edit, where closing it means Back to edit and `submitting` guards Send; a 400 whose `data` is a list shows the list inline and adds no toast of its own (the interceptor already shows the message), and any other error keeps the generic failure message; new `utils/emailAddress.ts`; `UserInvitationService.sendEmailInvitations` gains `requireWellFormed`, applied when the role is `student`; new `InvalidEmailAddressesException` (a `RuntimeException` carrying the list) and its own handler in `ExceptionHandlerAdvice`.
-- **Contract:** the route gains its 4a error (400 `INVALID_ARGUMENT` with the list).
-- **Decisions added:** refuse the whole batch; check on both sides; explicit check, not Bean Validation; the pattern; validate trimmed, report as typed; count on the page. None is superseded.
-- **Tests:** the rows for the good examples, the two 4a rows, and the page hand check are new. No existing test asserts the old behavior: every current test sends well-formed addresses, and they stay as they are.

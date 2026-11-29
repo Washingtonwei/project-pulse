@@ -125,6 +125,14 @@ public class ExceptionHandlerAdvice {
         return new Result(false, StatusCode.INVALID_ARGUMENT, ex.getMessage());
     }
 
+    @ExceptionHandler(InvalidEmailAddressesException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Result handleInvalidEmailAddressesException(InvalidEmailAddressesException ex) {
+        // data lists the malformed entries, so the invite form can show the course admin which ones to correct
+        // (UC-STU-invite-students 4a1)
+        return new Result(false, StatusCode.INVALID_ARGUMENT, ex.getMessage(), ex.getAddresses());
+    }
+
     @ExceptionHandler(InvalidForgetPasswordTokenException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Result handleInvalidForgetPasswordTokenException(InvalidForgetPasswordTokenException ex) {

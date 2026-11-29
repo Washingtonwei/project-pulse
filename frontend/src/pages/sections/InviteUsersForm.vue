@@ -3,6 +3,19 @@
     <!-- Email input with Tagify and helper text -->
     <el-form-item label="Email(s):" prop="email">
       <input name="input" ref="emailInputBox" />
+      <!-- UC-STU-invite-students 4a1: the nature of the error, and each entry it is in. The tags are also marked. -->
+      <el-alert
+        v-if="malformedEntries.length > 0"
+        type="error"
+        :closable="false"
+        show-icon
+        title="These entries are not valid email addresses. Correct or remove them, then confirm again:"
+        style="margin: 8px 0"
+      >
+        <ul style="margin: 4px 0; padding-left: 20px">
+          <li v-for="entry in malformedEntries" :key="entry">{{ entry }}</li>
+        </ul>
+      </el-alert>
       <el-text size="small" type="info">
         Separate multiple emails with semicolons. Each address is emailed individually, so a whole
         course section can take a minute or two. Batches of about 20 keep each attempt short.
@@ -67,11 +80,16 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import Tagify from '@yaireo/tagify'
 import '@yaireo/tagify/dist/tagify.css' // Don't forget to import the CSS file
 import { sendEmailInvitationsToStudents, inviteOrAddInstructors } from '@/apis/section'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type {
   InviteOrAddInstructorsResponse,
   SendEmailInvitationsResponse
 } from '@/apis/section/types'
+import {
+  countDistinctEmailAddresses,
+  findMalformedEmailAddresses,
+  trimEmailAddresses
+} from '@/utils/emailAddress'
 
 const { courseId, sectionId } = defineProps<{
   courseId: number
@@ -79,24 +97,23 @@ const { courseId, sectionId } = defineProps<{
 }>()
 
 const emit = defineEmits(['close-dialog'])
-const invitationEmails = ref<string[]>([])
 const emailInputBox = ref<HTMLInputElement | null>(null)
 const inviteRole = ref<'student' | 'instructor'>('student')
 const submitting = ref(false) // To prevent multiple submissions
 const showSummary = ref<boolean>(false)
 const summaryData = ref<any>(null)
+const malformedEntries = ref<string[]>([]) // Listed under the input (UC-STU-invite-students 4a1)
+
+const MALFORMED_TAG_CLASS = 'invite-tag--malformed'
 
 let tagify: Tagify | null = null
 
 onMounted(async () => {
   emailInputBox.value?.focus() // Not working
-  // Initialize Tagify, split tags by semicolon
+  // Split tags by semicolon. No Tagify `pattern` option: Tagify would drop a failing tag as it is typed, losing the
+  // input the course admin is meant to correct (4a2), and the check on Confirm would see only the good tags.
   tagify = new Tagify(emailInputBox.value!, {
-    delimiters: ';',
-    callbacks: {
-      add: addEmail,
-      remove: removeEmail
-    }
+    delimiters: ';'
   })
 })
 
@@ -107,34 +124,60 @@ onUnmounted(() => {
   tagify = null
 })
 
-// add email to the model
-function addEmail(event: any) {
-  invitationEmails.value.push(event.detail.data.value)
-}
-
-// remove email from the model
-function removeEmail(event: any) {
-  invitationEmails.value = invitationEmails.value.filter(
-    (email) => email !== event.detail.data.value
-  )
+// Marks each tag whose trimmed value is in `malformed` and unmarks every other one, so a tag the course admin has
+// corrected loses its mark on the next Confirm. Only a CSS class is added: Tagify's own invalid state would take the
+// tag out of tagify.value, and the next Confirm would then send a batch without it.
+function markMalformedTags(malformed: string[]) {
+  if (!tagify) return
+  const bad = new Set(malformed)
+  for (const tagElm of tagify.getTagElms()) {
+    const value = tagify.getSetTagData(tagElm)?.value ?? ''
+    tagElm.classList.toggle(MALFORMED_TAG_CLASS, bad.has(value.trim()))
+  }
 }
 
 async function sendInvitations() {
-  if (invitationEmails.value.length === 0) {
+  if (submitting.value) return
+
+  // Read from Tagify itself rather than from a list kept by its add and remove callbacks, which an in-place edit of
+  // a tag does not update. For example, the tags 'v.gordon@abc.edu' and ' john.doe.tcu.edu' read as those two
+  // entries, and trimming leaves ['v.gordon@abc.edu', 'john.doe.tcu.edu'].
+  const entries = trimEmailAddresses((tagify?.value ?? []).map((tag) => tag.value))
+  if (entries.length === 0) {
     ElMessage.error('Please enter at least one email address')
     return
   }
 
+  // Step 5 and extension 4a: with the entries above, 'john.doe.tcu.edu' is listed and its tag marked, and nothing is
+  // sent. The input is kept as it is for the course admin to correct.
+  const malformed = findMalformedEmailAddresses(entries)
+  markMalformedTags(malformed)
+  malformedEntries.value = malformed
+  if (malformed.length > 0) return
+
+  // Steps 6 and 7: the count, then Send or Back to edit. Closing the box is Back to edit too; either way the input
+  // stays as it is. The count drops repeats that differ only in case, so 'A.Lee@abc.edu' and 'a.lee@abc.edu' are 1.
+  const count = countDistinctEmailAddresses(entries)
+  const send = await ElMessageBox.confirm(
+    `Send invitations to ${count} ${count === 1 ? 'address' : 'addresses'}?`,
+    'Confirm invitations',
+    { confirmButtonText: 'Send', cancelButtonText: 'Back to edit', type: 'info' }
+  )
+    .then(() => true)
+    .catch(() => false)
+  if (!send || submitting.value) return
+
   submitting.value = true
 
   try {
+    // The entries are sent trimmed but not lowercased, so a refusal from the server lists them as typed.
     if (inviteRole.value === 'student') {
       // The summary is shown for students too, because an address the mail server rejects is reported here
       // rather than failing the whole batch, and the course admin has to see which ones to invite again.
       const response: SendEmailInvitationsResponse = await sendEmailInvitationsToStudents(
         courseId,
         sectionId,
-        invitationEmails.value
+        entries
       )
       summaryData.value = response.data
       showSummary.value = true
@@ -142,13 +185,23 @@ async function sendInvitations() {
       const response: InviteOrAddInstructorsResponse = await inviteOrAddInstructors(
         courseId,
         sectionId,
-        invitationEmails.value
+        entries
       )
       summaryData.value = response.data
       showSummary.value = true
     }
-  } catch (error) {
-    ElMessage.error('Failed to send invitations. Please try again.')
+  } catch (error: any) {
+    // The server's own check (4a) refused the batch: a 400 whose data lists the malformed entries. The interceptor
+    // has already toasted its message, so the entries are listed and marked here with no second toast. This is
+    // reached only by an entry the page's pattern let through, which the two copies of the pattern should prevent.
+    // A network error has no response, so both reads below are undefined and it takes the else branch.
+    const data = error?.response?.data?.data
+    if (error?.response?.status === 400 && Array.isArray(data)) {
+      malformedEntries.value = data
+      markMalformedTags(data)
+    } else {
+      ElMessage.error('Failed to send invitations. Please try again.')
+    }
   } finally {
     submitting.value = false
   }
@@ -161,4 +214,11 @@ function closeSummary() {
 }
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+// Tagify builds its tags outside Vue's template, so they carry no scoped attribute and need :deep
+:deep(.tagify__tag.invite-tag--malformed) {
+  --tag-bg: var(--el-color-danger-light-8);
+  --tag-hover: var(--el-color-danger-light-7);
+  --tag-text-color: var(--el-color-danger);
+}
+</style>

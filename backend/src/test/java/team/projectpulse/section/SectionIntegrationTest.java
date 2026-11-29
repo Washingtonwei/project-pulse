@@ -26,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @DisplayName("Integration tests for Section API endpoints")
 class SectionIntegrationTest extends AbstractIntegrationTest {
@@ -484,6 +485,29 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
         this.mockMvc.perform(get(this.baseUrl + "/sections/2/students/pending-invitations").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(jsonPath("$.data").value(Matchers.not(Matchers.hasItem("j.smith@abc.edu"))))
                 .andExpect(jsonPath("$.data").value(Matchers.hasItem("v.gordon@abc.edu")));
+    }
+
+    @Test
+    @DisplayName("A batch holding a malformed address is refused whole, naming the malformed entries")
+    void adminBingyangInvitesABatchWithMalformedAddresses() throws Exception {
+        // One good address and the use case's two bad examples (UC-STU-invite-students 4a)
+        List<String> emails = List.of("v.gordon@abc.edu", "john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
+
+        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
+        requestParams.add("courseId", "1");
+
+        String json = this.jsonMapper.writeValueAsString(emails);
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("These addresses are not valid email addresses"))
+                .andExpect(jsonPath("$.data").value(Matchers.contains("john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu")));
+
+        // Nothing was saved, not even the good address: the pending invitations are still only the seeded one
+        this.mockMvc.perform(get(this.baseUrl + "/sections/2/students/pending-invitations").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(jsonPath("$.data").value(Matchers.contains("l.santos@abc.edu")));
     }
 
     @Test

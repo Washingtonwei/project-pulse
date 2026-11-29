@@ -1,6 +1,7 @@
 package team.projectpulse.user.userinvitation;
 
 import team.projectpulse.system.EmailService;
+import team.projectpulse.system.exception.InvalidEmailAddressesException;
 import team.projectpulse.system.exception.InvalidUserInvitationException;
 import team.projectpulse.user.UserRepository;
 import jakarta.transaction.Transactional;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -22,6 +24,11 @@ import java.util.stream.Collectors;
 public class UserInvitationService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UserInvitationService.class);
+
+    // Written as EMAIL_ADDRESS_PATTERN in the frontend's utils/emailAddress.ts is, but Java's \s is ASCII whitespace
+    // only, while JavaScript's also covers characters such as a no-break space. The page trims and checks first, so
+    // that gap reaches only a client that skips the page.
+    private static final Pattern EMAIL_ADDRESS_PATTERN = Pattern.compile("^[^\\s@;]+@[^\\s@;]+$");
 
     private final UserInvitationRepository userInvitationRepository;
     private final EmailService emailService;
@@ -116,6 +123,10 @@ public class UserInvitationService {
      * keeps a failure to the address it belongs to, and the summary names the ones to retry (extension 8a). A
      * failed address keeps its row, which is harmless, since a retry reuses that row's token.
      *
+     * <p><strong>A student batch holding a malformed entry is refused whole</strong> (extension 4a): every entry is
+     * checked before the first lookup, save or send, so a typo costs nothing but a correction, never a partly sent
+     * batch to re-send around. See {@link #requireWellFormed}.
+     *
      * <p><strong>An address that already has an account is skipped</strong> (extension 8b): the registration page
      * refuses such an address, so the link would dead-end. Note that the refusal is the SPA's, which calls the
      * check-email endpoint before showing the form. The server has no duplicate check and no unique index on the
@@ -129,25 +140,37 @@ public class UserInvitationService {
      *
      * @return the addresses invited, under "invited"; those whose email could not be sent, under "failed"; and
      * those skipped as already having an account, under "alreadyExists"
+     * @throws InvalidEmailAddressesException for a student batch holding an entry that is not an email address
      */
     public Map<String, List<String>> sendEmailInvitations(Integer courseId, Integer sectionId, List<String> emails, String role) {
         List<String> invitedEmails = new ArrayList<>();
         List<String> failedEmails = new ArrayList<>();
         List<String> skippedEmails = new ArrayList<>(); // Reported to the caller under "alreadyExists"
 
+        // Trimmed first, because these arrive pasted from a class roster.
+        // Null and blank entries are dropped rather than trimmed: the body is an unvalidated List<String>, so a null
+        // in it would throw here, outside the per-address isolation below, and take the whole batch down.
+        List<String> trimmedEmails = emails.stream()
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::strip)
+                .toList();
+
+        // The format check runs on the trimmed entries, before lowercasing, so a refusal names each entry as the
+        // course admin typed it, and before anything is looked up, saved or sent, so a refused batch leaves no
+        // trace (UC-STU-invite-students 4a). The instructor invitation does not check yet (OI-94).
+        if ("student".equals(role)) {
+            requireWellFormed(trimmedEmails);
+        }
+
         // Normalized once, here at the edge, rather than compared case-insensitively at every point that touches
         // an address. An email address is case-insensitive to its owner, but in this system it is a person's
         // identity: the primary key of an invitation, the username the student logs in with, and the value the
         // registration link carries. Lowercasing on the way in makes those agree by construction, instead of
-        // leaning on the column's `utf8mb4_0900_ai_ci` collation to paper over a difference in spelling. Trimming
-        // goes with it, because these arrive pasted from a class roster.
-        // Null and blank entries are dropped rather than normalized: the body is an unvalidated List<String>, so
-        // a null in it would throw here, outside the per-address isolation below, and take the whole batch down.
+        // leaning on the column's `utf8mb4_0900_ai_ci` collation to paper over a difference in spelling.
         // Duplicates are dropped because normalizing makes them collide: two spellings of one address are now one
         // primary key, so without this the row is written twice and that student gets two identical emails.
-        List<String> normalizedEmails = emails.stream()
-                .filter(email -> email != null && !email.isBlank())
-                .map(email -> email.trim().toLowerCase(Locale.ROOT))
+        List<String> normalizedEmails = trimmedEmails.stream()
+                .map(email -> email.toLowerCase(Locale.ROOT))
                 .distinct()
                 .toList();
 
@@ -185,6 +208,30 @@ public class UserInvitationService {
         result.put("failed", failedEmails);
         result.put("alreadyExists", skippedEmails);
         return result;
+    }
+
+    /**
+     * Refuses the batch if any entry is not a single email address of the form name@domain (UC-STU-invite-students
+     * step 5 and extension 4a). The invite form runs the same pattern first, in {@code utils/emailAddress.ts}; this is
+     * the authority, since the body is a plain list any client can send.
+     *
+     * <p>The pattern is one {@code @} with at least one character on each side, and no whitespace or {@code ;}
+     * anywhere. For the entries {@code ["v.gordon@abc.edu", "john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu"]}
+     * the first passes, the second fails (no {@code @}), and the third fails (two addresses with no semicolon between
+     * them read as one entry holding a space), so the refusal lists the last two, in input order. A repeated bad entry
+     * is listed once. A domain with no dot, such as {@code j.smith@tcu}, passes: nothing in the spec asks for more.
+     *
+     * @param entries trimmed, non-blank entries, not yet lowercased
+     * @throws InvalidEmailAddressesException listing each malformed entry as typed
+     */
+    private static void requireWellFormed(List<String> entries) {
+        List<String> malformed = entries.stream()
+                .filter(entry -> !EMAIL_ADDRESS_PATTERN.matcher(entry).matches())
+                .distinct()
+                .toList();
+        if (!malformed.isEmpty()) {
+            throw new InvalidEmailAddressesException(malformed);
+        }
     }
 
 }
