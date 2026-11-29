@@ -2,6 +2,7 @@ package team.projectpulse.user;
 
 import team.projectpulse.student.Student;
 import team.projectpulse.system.EmailService;
+import team.projectpulse.system.exception.InvalidEmailAddressesException;
 import team.projectpulse.system.exception.InvalidUserInvitationException;
 import team.projectpulse.user.userinvitation.UserInvitation;
 import team.projectpulse.user.userinvitation.UserInvitationRepository;
@@ -184,6 +185,61 @@ class UserInvitationServiceTest {
         assertThat(result.get("invited")).containsExactly("a.lee@abc.edu");
         verify(this.userInvitationRepository, times(1)).save(any());
         verify(this.emailService, times(1)).sendInvitationEmail(any());
+    }
+
+    @Test
+    void testSendEmailInvitationsAcceptsTheUseCaseGoodExamples() {
+        // Given: the three good examples in the use case's Associated Information, split on ';' as the invite form's
+        // Tagify input splits them. The third ends in ';', which leaves an empty entry, and the second has no spaces.
+        List<String> examples = List.of(
+                "john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu",
+                "john.doe@tcu.edu;f.smith@tcu.edu",
+                "john.doe@tcu.edu; f.smith@tcu.edu;");
+        List<List<String>> expected = List.of(
+                List.of("john.doe@tcu.edu", "f.smith@tcu.edu", "tim.johnson@tcu.edu", "lily.p.lee@tcu.edu"),
+                List.of("john.doe@tcu.edu", "f.smith@tcu.edu"),
+                List.of("john.doe@tcu.edu", "f.smith@tcu.edu"));
+
+        for (int i = 0; i < examples.size(); i++) {
+            // When
+            List<String> entries = Arrays.asList(examples.get(i).split(";", -1));
+            Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, entries, "student");
+
+            // Then: every address is invited in full, and the trailing ';' leaves no entry behind
+            assertThat(result.get("invited")).containsExactlyElementsOf(expected.get(i));
+        }
+    }
+
+    @Test
+    void testSendEmailInvitationsRefusesABatchWithMalformedEntries() {
+        // Given: one good address and the use case's two bad examples, as typed (the second bad one is two addresses
+        // with no semicolon between them, so it reads as one malformed entry)
+        List<String> emails = List.of("v.gordon@abc.edu", " john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
+
+        // When
+        Throwable thrown = catchThrowable(() -> this.userInvitationService.sendEmailInvitations(1, 2, emails, "student"));
+
+        // Then: the refusal names exactly the two bad entries, trimmed but not otherwise changed, in input order
+        assertThat(thrown).isInstanceOf(InvalidEmailAddressesException.class)
+                .hasMessage("These addresses are not valid email addresses");
+        assertThat(((InvalidEmailAddressesException) thrown).getAddresses())
+                .containsExactly("john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
+        // And the whole batch was refused before anything ran: not even the good address was looked up, saved or sent
+        verifyNoInteractions(this.userRepository, this.userInvitationRepository, this.emailService);
+    }
+
+    @Test
+    void testSendEmailInvitationsTrimsANoBreakSpaceBeforeTheCheck() {
+        // Given: an address pasted from a web page, carrying a no-break space (U+00A0), which String.trim() and
+        // strip() both keep. The invite form's JavaScript trim() removes it, so the server must too, or the two
+        // sides disagree. An entry of nothing but a no-break space is empty once trimmed, and dropped.
+        List<String> emails = List.of(" v.gordon@abc.edu ", " ");
+
+        // When
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, emails, "student");
+
+        // Then
+        assertThat(result.get("invited")).containsExactly("v.gordon@abc.edu");
     }
 
     @Test
