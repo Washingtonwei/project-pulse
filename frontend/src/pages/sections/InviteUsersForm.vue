@@ -115,7 +115,23 @@ onMounted(async () => {
   tagify = new Tagify(emailInputBox.value!, {
     delimiters: ';'
   })
+  // These three fire as each tag changes. Tagify's own 'change' event waits for the input to lose focus
+  // (onChangeAfterBlur), so it would leave the alert stale while the course admin is still typing.
+  tagify.on('add', dropCorrectedEntries)
+  tagify.on('remove', dropCorrectedEntries)
+  tagify.on('edit:updated', dropCorrectedEntries)
 })
+
+// Keeps the 4a1 alert and the tag marks in step with the tags, so an entry the course admin has corrected or removed
+// stops being listed without another Confirm. For example, after Confirm lists 'john.doe.tcu.edu', editing that tag
+// to 'john.doe@tcu.edu' leaves no tag reading 'john.doe.tcu.edu', so the entry and the alert go. Only entries already
+// listed can go: a new bad tag typed afterwards is not checked here; the next Confirm lists it.
+function dropCorrectedEntries() {
+  if (!tagify || malformedEntries.value.length === 0) return
+  const present = new Set(trimEmailAddresses(tagify.value.map((tag) => tag.value)))
+  malformedEntries.value = malformedEntries.value.filter((entry) => present.has(entry))
+  markMalformedTags(malformedEntries.value)
+}
 
 // Clean up when the component is unmounted
 onUnmounted(() => {
@@ -191,16 +207,15 @@ async function sendInvitations() {
       showSummary.value = true
     }
   } catch (error: any) {
-    // The server's own check (4a) refused the batch: a 400 whose data lists the malformed entries. The interceptor
-    // has already toasted its message, so the entries are listed and marked here with no second toast. This is
-    // reached only by an entry the page's pattern let through, which the two copies of the pattern should prevent.
-    // A network error has no response, so both reads below are undefined and it takes the else branch.
+    // The interceptor in utils/request.ts has already toasted every failure, a network error included, so nothing
+    // here toasts again. The one case handled is the server's own check (4a) refusing the batch: a 400 whose data
+    // lists the malformed entries, which are listed and marked as the page's check would have. That is reached only
+    // by an entry the page's pattern let through, which the two copies of the pattern should prevent. Any other
+    // failure, for example inviting a student's address as an instructor, leaves the form as it is.
     const data = error?.response?.data?.data
     if (error?.response?.status === 400 && Array.isArray(data)) {
       malformedEntries.value = data
       markMalformedTags(data)
-    } else {
-      ElMessage.error('Failed to send invitations. Please try again.')
     }
   } finally {
     submitting.value = false

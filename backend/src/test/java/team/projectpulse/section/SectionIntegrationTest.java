@@ -511,6 +511,18 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("A body of null is refused as malformed, not answered with a 500")
+    void adminBingyangInvitesWithANullBody() throws Exception {
+        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
+        requestParams.add("courseId", "1");
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content("null").params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT));
+    }
+
+    @Test
     @DisplayName("The course admin sees the students she invited who have not registered yet")
     void adminBingyangFindsPendingStudentInvitations() throws Exception {
         // The seeded data invites l.santos@abc.edu to section 2 as a student and e.musk@abc.edu as an instructor,
