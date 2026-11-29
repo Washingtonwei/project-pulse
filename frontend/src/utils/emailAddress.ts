@@ -29,6 +29,7 @@ export function findMalformedEmailAddresses(entries: string[]): string[] {
  *
  * For example, ['A.Lee@abc.edu', ' a.lee@abc.edu', 'v.gordon@abc.edu', ''] counts 2. An address that turns out to
  * have an account already is still counted, since the page cannot know that before sending; the summary reports it.
+ * A malformed entry would be counted too, so the invite form calls this only once findMalformedEmailAddresses is empty.
  */
 export function countDistinctEmailAddresses(entries: string[]): number {
   return new Set(trimEmailAddresses(entries).map((entry) => entry.toLowerCase())).size
