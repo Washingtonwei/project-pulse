@@ -109,7 +109,7 @@ public class SectionController {
     public Result sendEmailInvitationsToStudents(@RequestParam Integer courseId, @PathVariable Integer sectionId, @RequestBody List<String> emails) {
         // The payload names which addresses were emailed, which could not be, and which were skipped as already
         // having an account, so that the course admin can act on each group rather than being told the whole batch
-        // succeeded (UC-STU-invite-students, extensions 10a and 10b).
+        // succeeded (UC-STU-invite-students, extensions 8a and 8b).
         Map<String, List<String>> invitationResult = this.userInvitationService.sendEmailInvitations(courseId, sectionId, emails, "student");
         return new Result(true, StatusCode.SUCCESS, "Send email invitation successfully", invitationResult);
     }

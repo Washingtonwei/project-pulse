@@ -109,14 +109,14 @@ public class UserInvitationService {
      * Invites each address, keeping one address's delivery failure from costing the others their invitation.
      *
      * <p><strong>Why a failure is caught rather than thrown.</strong> A course admin invites a whole course
-     * section at once (UC-STU-invite-students step 10), which is one SMTP round trip per address inside this one
+     * section at once (UC-STU-invite-students step 8), which is one SMTP round trip per address inside this one
      * transactional method. A single undeliverable address used to abort the loop, and the escaping exception
      * rolled the transaction back, discarding the invitation rows of everyone already emailed: those students held
      * a registration link whose token no longer existed and were told they were not invited. Catching per address
-     * keeps a failure to the address it belongs to, and the summary names the ones to retry (extension 10a). A
+     * keeps a failure to the address it belongs to, and the summary names the ones to retry (extension 8a). A
      * failed address keeps its row, which is harmless, since a retry reuses that row's token.
      *
-     * <p><strong>An address that already has an account is skipped</strong> (extension 10b): the registration page
+     * <p><strong>An address that already has an account is skipped</strong> (extension 8b): the registration page
      * refuses such an address, so the link would dead-end. Note that the refusal is the SPA's, which calls the
      * check-email endpoint before showing the form. The server has no duplicate check and no unique index on the
      * column, so do not read this skip as the thing preventing duplicate accounts.
