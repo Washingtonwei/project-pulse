@@ -1232,36 +1232,33 @@ No two teams can have the same name. The team name must be unique. The course ad
 2. The system asks the course admin to provide students' emails.
 3. See the Associated Information section for format.
 4. The course admin provides student emails and confirms that she has finished.
-5. The system validates the course admin's inputs according to the emails format defined in the Associated Information of this use case.
+5. The system validates the course admin's inputs according to the email format defined in the Associated Information of this use case.
 6. The system displays the number of emails.
-7. The system displays the email message.
-8. See the Associated Information section for the default message.
-9. The course admin either confirms to send the invitation (continues the normal flow) or chooses to modify the details (return to step 3).
-10. The system sends out an email to each email address.
-11. Use case ends.
+7. The course admin either confirms to send the invitation (continues the normal flow) or chooses to modify the emails (returns to step 4).
+8. The system sends out an email to each email address, with the invitation message defined in the Associated Information of this use case.
+9. Use case ends.
 
 **Extensions:**
 - **4a. Input validation rule violation:**
   - 4a1. The system alerts the course admin that an input validation rule is violated and displays the nature and location of the error.
   - 4a2. The course admin corrects the mistake and returns to step 4 of the normal flow.
-- **6a. The course admin indicates to personalize the default email message:**
-  - 6a1. The course admin customizes the email content and confirms the message.
-  - 6a2. Returns to step 6 of the normal flow.
-- **10a. The system cannot email one or more of the addresses:**
-  - 10a1. The system continues with the remaining addresses rather than abandoning the batch, so that a single undeliverable address does not cost the other students their invitation.
-  - 10a2. The system reports to the course admin which addresses it could not email, so that she can invite those again.
-  - 10a3. Use case ends.
-- **10b. One or more of the addresses already has an account:**
-  - 10b1. The system creates no invitation for that address and sends it no email, since a registration link cannot be used by someone who has already registered.
-  - 10b2. The system reports those addresses to the course admin alongside the ones it invited, so that re-inviting a whole roster reports where the course section stands.
-  - 10b3. Use case ends.
+- **8a. The system cannot email one or more of the addresses:**
+  - 8a1. The system continues with the remaining addresses rather than abandoning the batch, so that a single undeliverable address does not cost the other students their invitation.
+  - 8a2. The system reports to the course admin which addresses it could not email, so that she can invite those again.
+  - 8a3. Use case ends.
+- **8b. One or more of the addresses already has an account:**
+  - 8b1. The system creates no invitation for that address and sends it no email, since a registration link cannot be used by someone who has already registered.
+  - 8b2. The system reports those addresses to the course admin alongside the ones it invited, so that re-inviting a whole roster reports where the course section stands.
+  - 8b3. Use case ends.
 
 **Priority:** High
 **Frequency of Use:** 1 user, 1 usage per year.
 **Business Rules:** BR-invitations-admin-only
 
 **Associated Information:**
-- Email format: emails shall be separated by semicolon and the system shall ignore spaces in between. E.g., Good: john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu Good: john.doe@tcu.edu;f.smith@tcu.edu Bad: john.doe@tcu.edu; f.smith@tcu.edu; Bad: john.doe@tcu.edu f.smith@tcu.edu Default email message: *Subject: Welcome to Project Pulse - Complete Your Registration Hello, [Name of the course admin] has invited you to join Project Pulse. To complete your registration, please use the link below: [Registration link] If you have any questions or need assistance, feel free to contact [course admin's email] or our team directly. Please note: This email is not monitored, so do not reply directly to this message. Best regards, Project Pulse Team*  The invitation link shall be unique for each student. The course admin shall be able to cancel the use case at any time prior to submitting it.
+- Email format: emails are separated by semicolons, and the system ignores the spaces around them, any empty entry (such as one left by a trailing semicolon), and any address given twice. Each entry is a single email address of the form name@domain. E.g., Good: john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu Good: john.doe@tcu.edu;f.smith@tcu.edu Good: john.doe@tcu.edu; f.smith@tcu.edu; Bad: john.doe@tcu.edu f.smith@tcu.edu (no semicolon between them, so it reads as one malformed address) Bad: john.doe.tcu.edu (no @)
+- Invitation message: the same for every invitation; the course admin does not edit it. Subject: *Invitation to join Project Pulse*. Body: *Welcome! You have been invited to join Project Pulse. Please click the link below to register: [Register Now, the registration link]*
+- The invitation link shall be unique for each student. The course admin shall be able to cancel the use case at any time prior to submitting it.
 
 **Assumptions:** AS-new-student-accounts (an address that already has an account is skipped rather than invited, per extension 10b), AS-one-section-per-student
 **Open Issues:**
