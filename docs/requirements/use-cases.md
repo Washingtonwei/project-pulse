@@ -1260,7 +1260,7 @@ No two teams can have the same name. The team name must be unique. The course ad
 - Invitation message: the same for every invitation; the course admin does not edit it. Subject: *Invitation to join Project Pulse*. Body: *Welcome! You have been invited to join Project Pulse. Please click the link below to register: [Register Now, the registration link]*
 - The invitation link shall be unique for each student. The course admin shall be able to cancel the use case at any time prior to submitting it.
 
-**Assumptions:** AS-new-student-accounts (an address that already has an account is skipped rather than invited, per extension 10b), AS-one-section-per-student
+**Assumptions:** AS-new-student-accounts (an address that already has an account is skipped rather than invited, per extension 8b), AS-one-section-per-student
 **Open Issues:**
 
 ### **UC-STU-view-pending-invitations: The course admin views the students who have not registered yet**
@@ -1298,7 +1298,7 @@ No two teams can have the same name. The team name must be unique. The course ad
 
 **Associated Information:**
 - The listing shows email addresses only. An invitation also carries the registration token that its email delivers, and that token is never included in a listing.
-- Registering deletes the invitation that was used, so a student leaves this listing by signing up, and no invitation is created for an address that already has an account (UC-STU-invite-students, extension 10b), so re-inviting a whole course section adds nobody to this listing who has already joined.
+- Registering deletes the invitation that was used, so a student leaves this listing by signing up, and no invitation is created for an address that already has an account (UC-STU-invite-students, extension 8b), so re-inviting a whole course section adds nobody to this listing who has already joined.
 - Instructor invitations (UC-INS-invite-instructors) are not shown here; this listing is about students joining a course section.
 
 **Assumptions:** AS-one-section-per-student (an invitation is keyed by the invited address alone, which is unambiguous only because a student is invited to one course section)
