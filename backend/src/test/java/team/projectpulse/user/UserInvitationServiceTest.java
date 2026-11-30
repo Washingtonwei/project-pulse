@@ -313,7 +313,8 @@ class UserInvitationServiceTest {
         assertThat(result.get("invited")).containsExactly("v.gordon@abc.edu", "m.west@abc.edu", "l.santos@abc.edu");
         assertThat(result.get("failed")).containsExactly("c.hunter@abc.edu");
         // Every address was attempted, and every invitation was written: the one that failed keeps its row, so a
-        // retry simply overwrites it with a fresh token, and nothing rolls back the invitations already emailed.
+        // retry rewrites that row with the same token (createUserInvitation reuses it), so a link already emailed
+        // keeps working, and nothing rolls back the invitations already emailed.
         verify(this.emailService, times(4)).sendInvitationEmail(any());
         verify(this.userInvitationRepository, times(4)).save(any());
     }
