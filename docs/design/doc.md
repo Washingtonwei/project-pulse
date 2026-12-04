@@ -214,7 +214,7 @@ sequenceDiagram
     S->>S: primary actor also a secondary actor, else 400 (extension 7a)
     S->>R: resolve each business rule id in this team, else 404, type BUSINESS_RULE, else 400 (7a)
     S->>S: resolveConditions: check every entry, else 400 (7a) or 404
-    S->>S: version present (400) and current (409)
+    S->>S: version present (400) and current (409), one VersionCheck call (art.md, Version checks)
     S->>S: lock held by the caller (409 not locked, 423 someone else)
     S->>DB: lock(useCase, PESSIMISTIC_FORCE_INCREMENT)
     S->>U: artifact fields, trigger, the four text fields
