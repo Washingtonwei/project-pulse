@@ -2812,10 +2812,13 @@ The student shall be able to cancel the use case at any time prior to submitting
 - **6a. Input validation rule violation:**
   - 6a1. The system alerts the student that an input validation rule is violated and displays the nature and location of the error.
   - 6a2. The student corrects the mistake and returns to step 6 of the normal flow.
+- **9a. Another team member saved a change to this glossary term after the student began changing it**
+  - 9a1. The system refuses to save the student's changes, informs the student that the glossary term was changed by someone else, and displays its current definition.
+  - 9a2. The student reapplies any changes still needed and returns to step 5 of the normal flow, or abandons the change.
 
 **Priority:** High
 **Frequency of Use:** Varies by team and project phase; most frequent during active authoring and near deadlines.
-**Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control).
+**Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control); BR-edit-lock-required (a glossary term is protected by versioning, not by a lock; extension 9a).
 **Associated Information:**
 
 Details:
@@ -2877,10 +2880,13 @@ The student shall be able to cancel the use case at any time prior to submitting
 - **8a. A teammate gave another requirement artifact the new artifact key after the student's key was validated**
   - 8a1. The system refuses to save the rename, informs the student that the artifact key is now in use, and shows the artifact that holds it, by its artifact key and title.
   - 8a2. The student chooses a different artifact key or keeps the current one, and returns to step 4 of the normal flow.
+- **8b. Another team member saved a change to this glossary term after the student began renaming it**
+  - 8b1. The system refuses to save the rename, informs the student that the glossary term was changed by someone else, and displays its current name, artifact key, and definition.
+  - 8b2. The student enters the new term name again if it is still needed and returns to step 3 of the normal flow, or abandons the rename.
 
 **Priority:** High
 **Frequency of Use:** Varies by team and project phase; most frequent during active authoring and near deadlines.
-**Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control); BR-glossary-term-unique (a glossary term name is unique within the team's Glossary); BR-artifact-key-unique (a renamed artifact key stays unique within the team; extensions 4c and 8a).
+**Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control); BR-glossary-term-unique (a glossary term name is unique within the team's Glossary); BR-artifact-key-unique (a renamed artifact key stays unique within the team; extensions 4c and 8a); BR-edit-lock-required (a glossary term is protected by versioning, not by a lock; extension 8b).
 **Associated Information:**
 
 Details:
