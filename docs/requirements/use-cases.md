@@ -2693,6 +2693,7 @@ Details:
 | ---- | ---- | ---- | ---- | ---- |
 | Term | String |  |  |  |
 | Definition | String |  |  |  |
+| Notes | String |  |  |  |
 | Created by | String |  |  |  |
 | Created date | String |  |  |  |
 | Last modified by | String |  |  |  |
@@ -2758,6 +2759,7 @@ Details:
 | ---- | ---- | ---- | ---- | ---- | ---- |
 | Term | String | Yes |  | Occurrences of this term across the team's requirement documents are linked to the new glossary term's definition. |  |
 | Definition | String | Yes |  |  |  |
+| Notes | String | Yes |  |  |  |
 | Artifact key | String: `GLO-<slug>` | The slug is set at creation and later changed only by a deliberate rename (UC-GLO-rename-term); the prefix never changes | Required. As in UC-ART-create-artifact: the slug format (extension 4a) and uniqueness within the team (BR-artifact-key-unique; extensions 4b and 8a) | None | Artifact Key |
 
 *Column "Effect of change" shows the consequences of modification other than saving.*
@@ -2784,7 +2786,7 @@ The student shall be able to cancel the use case at any time prior to submitting
 **Primary Actor:** student
 **Secondary Actors:** Other students on the same team
 **Trigger:** The student indicates to change the details of an existing glossary term.
-**Description:** The student wants to change the definition of an existing glossary term, so that the definition remains accurate and up-to-date.
+**Description:** The student wants to change the definition of an existing glossary term, or its notes, so that the definition remains accurate and up-to-date.
 
 **Preconditions:**
 - PRE-1. The student is logged into the system.
@@ -2826,6 +2828,7 @@ Details:
 | Property name | Data type | Editability | Validation rule | Effect of change | Warning | Reference to glossary |
 | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
 | Definition | String | Yes |  | The updated definition is resolved at every linked reference to the term across the team's requirement documents; the term name and its existing links are unchanged. |  |  |
+| Notes | String | Yes |  | None |  |  |
 
 *Column "Effect of change" shows consequences of modification other than saving.*
 
