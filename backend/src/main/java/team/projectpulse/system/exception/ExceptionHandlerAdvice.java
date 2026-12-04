@@ -41,6 +41,16 @@ public class ExceptionHandlerAdvice {
     }
 
     /**
+     * A versioned RAM save sent without its version (DI-concurrency-control), for example "The use case's version is
+     * required to save a change." A stale version is {@code OptimisticLockException}, handled below.
+     */
+    @ExceptionHandler(VersionRequiredException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    Result handleVersionRequiredException(VersionRequiredException ex) {
+        return new Result(false, StatusCode.INVALID_ARGUMENT, ex.getMessage());
+    }
+
+    /**
      * This handles invalid inputs.
      *
      * @param ex
