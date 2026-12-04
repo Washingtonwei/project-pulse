@@ -3,7 +3,7 @@
 > Realizes: UC-GLO-create-term and UC-GLO-rename-term, the artifact key and the version check only; UC-GLO-edit-term-definition
 > Depends on: BR-artifact-key-unique, BR-edit-lock-required, BR-glossary-term-unique, BR-team-scoped-access, DI-artifact-key-assignment, DI-concurrency-control, FR-AI-degradation, SEC-llm-data-minimization
 > See: [use cases](../requirements/use-cases.md#glossary), [art.md](art.md#artifact-keys) (the artifact key machinery every type shares), [architectural-design.md](architectural-design.md#ram-components) (RAM component view)
-> History: first written 2026-11-24, for name-based artifact keys (spec PR #164). 2026-12-03: UC-GLO-edit-term-definition captured as built, then both saves redesigned to refuse a stale version (spec PR #194; see Pending redesign). The rest of the glossary was built before this workflow and is not designed here yet.
+> History: first written 2026-11-24, for name-based artifact keys (spec PR #164). 2026-12-03: UC-GLO-edit-term-definition captured as built, then both saves redesigned to refuse a stale version (spec PR #194) and to keep notes (OI-97), and built the same day. The rest of the glossary was built before this workflow and is not designed here yet.
 
 ## Scope
 
@@ -115,20 +115,5 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 ## Open questions / risks
 
 - **The rest of UC-GLO-rename-term is not built:** the reference preview (steps 5 and 7) and the term-name uniqueness check (4a). Out of scope here; the key work does not depend on them.
-- **UC-GLO-edit-term-definition, where the code departs from the spec beyond 9a and the dropped notes (OI-97):**
+- **UC-GLO-edit-term-definition, where the code departs from the spec:**
   - Steps 6 to 8 (validate, show, confirm) are one Save click; no validation rule is stated for Definition, so 6a has nothing to check.
-
-## Pending redesign
-
-### UC-GLO-edit-term-definition
-
-- **Trigger:** spec PR #194, extension 9a; and OI-97, Notes added to the Details. Behavior changes: a save based on a stale version is refused, and notes are saved.
-- **Changes:** `GlossaryController.updateGlossaryTermDefinition` passes `glossaryTermDto.version()`; `GlossaryService.updateGlossaryTermDefinition` takes `expectedVersion`, refuses a missing (400) or stale (409) one after the load, and `saveAndFlush`es; `RamGlossary.vue` `saveDefinition` re-reads the term on a 409 and warns.
-- **Notes (OI-97):** the service copies `notes` as well as `content`, as the use case's Details now list. The page already sends them.
-- **Tests that assert the old behavior:** `GlossaryTermCreationIntegrationTest.testUpdateDefinitionIgnoresBodyTypeAndKey` calls the service with no version; it gains the current one, assertions unchanged. New rows: main, 9a, and the HTTP row above.
-
-### UC-GLO-rename-term
-
-- **Trigger:** spec PR #194, extension 8b. Behavior changes: a rename based on a stale version is refused.
-- **Changes:** `GlossaryController.renameGlossaryTerm` passes `glossaryTermDto.version()`; `GlossaryService.renameGlossaryTerm` takes `expectedVersion`, checks it after the load and before the title, and `saveAndFlush`es (today an unchanged key returns from `renameKey` unsaved); `RamGlossary.vue` `renameTerm` re-reads the term on a 409, resets the open dialog to the current name and key, and warns.
-- **Tests that assert the old behavior:** `GlossaryTermCreationIntegrationTest.testRenameKeepsTheKeyItWasSent`, `testRenameWithANewKeyRenamesTheKey` and `testRenameWithABadKeyIsRefused` call the service with no version; each gains the current one, assertions unchanged. New rows: 8b, key renamed then saved again, and the HTTP row above.
