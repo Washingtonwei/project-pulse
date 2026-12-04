@@ -327,7 +327,17 @@ async function renameTerm() {
     filterList()
     renameDialogVisible.value = false
     ElMessage.success('Glossary term renamed')
-  } catch (error) {
+  } catch (error: any) {
+    // 8b: a teammate saved the term since it was read. The dialog stays open on the current name and key (step 3).
+    if (error?.response?.status === 409) {
+      const current = await showCurrentTerm()
+      if (current) {
+        renameValue.value = current.title || ''
+        renameKey.value = current.artifactKey ?? ''
+      }
+      ElMessage.warning(STALE_TERM_WARNING)
+      return
+    }
     void renameKeyField.value?.recheck()
   } finally {
     saving.value = false
@@ -353,6 +363,26 @@ async function openHolder(holder: ArtifactKeyHolder) {
   await handleSelect(String(holder.id))
 }
 
+// Added after the shared toast, which carries the server's generic conflict message, to say what the page did.
+const STALE_TERM_WARNING = 'Someone else changed this term. Its current text is now shown; reapply your change.'
+
+// After a refused save (9a, 8b): reads the term again and shows it in the page and the list, so the next save sends
+// the version a teammate's save left. For example, Ben saves at version 3 after Ana's save made it 4: the page now
+// shows Ana's text at version 4. Returns the current term, or null if it could not be read.
+async function showCurrentTerm(): Promise<RequirementArtifact | null> {
+  if (!effectiveTeamId.value || !selectedTermId.value) return null
+  try {
+    const result = await getGlossaryTermById(effectiveTeamId.value, selectedTermId.value)
+    currentTerm.value = result.data
+    const idx = glossaryTerms.value.findIndex((term) => term.id === selectedTermId.value)
+    if (idx >= 0) glossaryTerms.value[idx] = result.data
+    filterList()
+    return result.data
+  } catch {
+    return null
+  }
+}
+
 async function saveDefinition() {
   if (!effectiveTeamId.value || !selectedTermId.value) return
   saving.value = true
@@ -368,7 +398,12 @@ async function saveDefinition() {
     if (idx >= 0) glossaryTerms.value[idx] = result.data
     filterList()
     ElMessage.success('Definition saved')
-  } catch {
+  } catch (error: any) {
+    // 9a: a teammate saved the term since it was read. The fields stay editable on the current term (step 5).
+    if (error?.response?.status === 409) {
+      await showCurrentTerm()
+      ElMessage.warning(STALE_TERM_WARNING)
+    }
   } finally {
     saving.value = false
   }
