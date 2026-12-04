@@ -78,9 +78,10 @@ public class GlossaryService {
     public RequirementArtifact renameGlossaryTerm(Integer teamId, Long glossaryTermId, RequirementArtifact update, Integer expectedVersion) {
         RequirementArtifact oldGlossaryTerm = findCurrentGlossaryTerm(teamId, glossaryTermId, expectedVersion);
         oldGlossaryTerm.setTitle(update.getTitle());
-        // A refused key throws, and the transaction rolls back the new title with it. An unchanged key returns from
-        // renameKey without saving, so the flush below is what stores the new title; a changed key is saved by
-        // renameKey, and the flush then returns the same term with the version the database holds.
+        // A refused key throws, and the transaction rolls back the new title with it. The flush makes the returned term
+        // carry the version the database now holds, even inside a caller's larger transaction: an unchanged key reaches
+        // here unsaved, so this flush writes the title; a changed key was already saved by renameKey, so this one writes
+        // nothing and the version is not bumped twice.
         this.requirementArtifactService.renameKey(teamId, oldGlossaryTerm, update.getArtifactKey());
         return this.requirementArtifactRepository.saveAndFlush(oldGlossaryTerm);
     }
