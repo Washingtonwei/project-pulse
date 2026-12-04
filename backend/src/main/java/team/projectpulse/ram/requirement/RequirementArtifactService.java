@@ -295,8 +295,7 @@ public class RequirementArtifactService {
      * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (extension 10a)
      */
     public RequirementArtifact updateRequirementArtifact(Integer teamId, Long requirementArtifactId, RequirementArtifact update, Integer expectedVersion) {
-        RequirementArtifact oldRequirementArtifact = this.requirementArtifactRepository.findByIdAndTeamTeamId(requirementArtifactId, teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("requirement artifact", requirementArtifactId));
+        RequirementArtifact oldRequirementArtifact = findRequirementArtifactById(teamId, requirementArtifactId);
         if (!oldRequirementArtifact.getType().hasListHome()) {
             // These have their own editors and rules: a use case is edited under its use case lock
             // (BR-edit-lock-required), a condition only on the condition itself (BR-shared-condition-wording), and a

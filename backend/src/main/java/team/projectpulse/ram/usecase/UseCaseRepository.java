@@ -10,8 +10,6 @@ import java.util.Optional;
 
 public interface UseCaseRepository extends JpaRepository<UseCase, Long> {
 
-    Optional<UseCase> findByIdAndArtifactTeamTeamId(Long id, Integer teamId);
-
     // Fetch "scalar" associations, Scalar = Single value = @ManyToOne or @OneToOne
     @Query("""
                 select uc from UseCase uc

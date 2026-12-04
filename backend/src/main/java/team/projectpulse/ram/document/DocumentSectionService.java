@@ -37,9 +37,20 @@ public class DocumentSectionService {
                 .orElseThrow(() -> new ObjectNotFoundException("document section", documentSectionId));
     }
 
-    public DocumentSectionLock findSectionLock(Integer teamId, Long documentId, Long documentSectionId) {
-        DocumentSection documentSection = this.documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(documentSectionId, documentId, teamId)
+    /**
+     * Finds section {@code documentSectionId} of document {@code documentId} of team {@code teamId}, with no
+     * collections loaded. The query binds the section to the document and the team the URL names, so section 5 of
+     * team 1's SRS asked for through /teams/2/... is 404.
+     *
+     * @throws ObjectNotFoundException if the section is not in this team's document
+     */
+    public DocumentSection findDocumentSectionById(Integer teamId, Long documentId, Long documentSectionId) {
+        return this.documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(documentSectionId, documentId, teamId)
                 .orElseThrow(() -> new ObjectNotFoundException("document section", documentSectionId));
+    }
+
+    public DocumentSectionLock findSectionLock(Integer teamId, Long documentId, Long documentSectionId) {
+        DocumentSection documentSection = findDocumentSectionById(teamId, documentId, documentSectionId);
 
         Instant now = Instant.now();
         DocumentSectionLock lock = documentSection.getLock();
@@ -116,8 +127,7 @@ public class DocumentSectionService {
      * @throws SectionAlreadyLockedException (423) if someone else holds it
      */
     public DocumentSection updateDocumentSectionContent(Integer teamId, Long documentId, Long documentSectionId, DocumentSection update, Integer expectedVersion) {
-        DocumentSection oldDocumentSection = this.documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(documentSectionId, documentId, teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("document section", documentSectionId));
+        DocumentSection oldDocumentSection = findDocumentSectionById(teamId, documentId, documentSectionId);
 
         VersionCheck.requireCurrent(expectedVersion, oldDocumentSection.getVersion(), "document section", "save a change");
 

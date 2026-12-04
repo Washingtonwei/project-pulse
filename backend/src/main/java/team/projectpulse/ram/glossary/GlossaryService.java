@@ -58,7 +58,12 @@ public class GlossaryService {
      * @throws OptimisticLockException  (409) if {@code expectedVersion} is stale (extension 9a)
      */
     public RequirementArtifact updateGlossaryTermDefinition(Integer teamId, Long glossaryTermId, RequirementArtifact update, Integer expectedVersion) {
-        RequirementArtifact oldGlossaryTerm = findCurrentGlossaryTerm(teamId, glossaryTermId, expectedVersion);
+        // The team-scoped load comes first, so another team's term is 404 whatever the body carries. Then the version:
+        // a glossary term is protected by versioning, not by a lock (BR-edit-lock-required). Ana and Ben both read
+        // GLO-peer-evaluation at version 3; Ana saves, and it becomes version 4; Ben's save, sent with 3, is refused
+        // here, and nothing of his is written.
+        RequirementArtifact oldGlossaryTerm = findGlossaryTermById(teamId, glossaryTermId);
+        VersionCheck.requireCurrent(expectedVersion, oldGlossaryTerm.getVersion(), "glossary term", "save a change");
         oldGlossaryTerm.setContent(update.getContent());
         oldGlossaryTerm.setNotes(update.getNotes());
         return this.requirementArtifactRepository.saveAndFlush(oldGlossaryTerm);
@@ -79,7 +84,8 @@ public class GlossaryService {
      * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (extension 8b)
      */
     public RequirementArtifact renameGlossaryTerm(Integer teamId, Long glossaryTermId, RequirementArtifact update, Integer expectedVersion) {
-        RequirementArtifact oldGlossaryTerm = findCurrentGlossaryTerm(teamId, glossaryTermId, expectedVersion);
+        RequirementArtifact oldGlossaryTerm = findGlossaryTermById(teamId, glossaryTermId);
+        VersionCheck.requireCurrent(expectedVersion, oldGlossaryTerm.getVersion(), "glossary term", "save a change");
         oldGlossaryTerm.setTitle(update.getTitle());
         // A refused key throws, and the transaction rolls back the new title with it. The flush makes the returned term
         // carry the version the database now holds, even inside a caller's larger transaction: an unchanged key reaches
@@ -87,19 +93,6 @@ public class GlossaryService {
         // nothing and the version is not bumped twice.
         this.requirementArtifactService.renameKey(teamId, oldGlossaryTerm, update.getArtifactKey());
         return this.requirementArtifactRepository.saveAndFlush(oldGlossaryTerm);
-    }
-
-    /**
-     * Loads glossary term {@code glossaryTermId} of {@code teamId} and checks that {@code expectedVersion} is the
-     * version it holds now (BR-edit-lock-required: a glossary term is protected by versioning, not by a lock), through
-     * the check every versioned save shares, {@link VersionCheck#requireCurrent}. The load comes first, so another
-     * team's term is 404 whatever the body carries. For example, Ana and Ben both read GLO-peer-evaluation at version
-     * 3; Ana saves, and it becomes version 4; Ben's save, sent with 3, is refused here, and nothing of his is written.
-     */
-    private RequirementArtifact findCurrentGlossaryTerm(Integer teamId, Long glossaryTermId, Integer expectedVersion) {
-        RequirementArtifact glossaryTerm = findGlossaryTermById(teamId, glossaryTermId);
-        VersionCheck.requireCurrent(expectedVersion, glossaryTerm.getVersion(), "glossary term", "save a change");
-        return glossaryTerm;
     }
 
 }
