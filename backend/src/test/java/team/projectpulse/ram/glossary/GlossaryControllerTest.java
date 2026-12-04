@@ -195,6 +195,63 @@ class GlossaryControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value(StatusCode.NOT_FOUND));
     }
 
+    @Test
+    void updateGlossaryTermDefinition_StaleVersion() throws Exception {
+        long team1GlossaryTermId = fetchTeam1GlossaryTermId();
+        JSONObject term = fetchGlossaryTerm(1, team1GlossaryTermId, this.studentJohnToken);
+        int readVersion = term.getInt("version");
+        String url = this.baseUrl + "/teams/1/glossary-terms/" + team1GlossaryTermId;
+
+        // Ana saves at the version she read, then Ben saves at that same version: his save is refused (9a).
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(definitionBody(term, "Ana's definition.", readVersion)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andExpect(jsonPath("$.data.version").value(readVersion + 1));
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(definitionBody(term, "Ben's definition.", readVersion)).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.CONFLICT));
+    }
+
+    @Test
+    void renameGlossaryTerm_StaleVersion() throws Exception {
+        long team1GlossaryTermId = fetchTeam1GlossaryTermId();
+        JSONObject term = fetchGlossaryTerm(1, team1GlossaryTermId, this.studentJohnToken);
+        String json = new JSONObject()
+                .put("type", "GLOSSARY_TERM")
+                .put("artifactKey", term.getString("artifactKey"))
+                .put("title", "Renamed by a teammate")
+                .put("content", term.getString("content"))
+                .put("version", term.getInt("version"))
+                .toString();
+        String url = this.baseUrl + "/teams/1/glossary-terms/" + team1GlossaryTermId + "/rename";
+
+        // The first rename moves the term on a version, so the same request sent again is stale (8b).
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(true));
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.CONFLICT));
+    }
+
+    /** The body the page sends to save a definition: the term as read, with the new definition and the version it read. */
+    private static String definitionBody(JSONObject term, String definition, int version) throws Exception {
+        return new JSONObject()
+                .put("type", "GLOSSARY_TERM")
+                .put("title", term.getString("title"))
+                .put("content", definition)
+                .put("version", version)
+                .toString();
+    }
+
+    /** Reads a term through its own route, for the fields a save must send back, its version among them. */
+    private JSONObject fetchGlossaryTerm(int teamId, long glossaryTermId, String token) throws Exception {
+        MvcResult result = this.mockMvc.perform(get(this.baseUrl + "/teams/" + teamId + "/glossary-terms/" + glossaryTermId)
+                        .accept(MediaType.APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andReturn();
+        return new JSONObject(result.getResponse().getContentAsString()).getJSONObject("data");
+    }
+
     /**
      * Looks up team 1's glossary term id through team 1's own search endpoint, as a team 1 student,
      * rather than hard-coding a seeded id that future seed changes would silently invalidate.
