@@ -3,7 +3,7 @@
 > Realizes: UC-GLO-create-term and UC-GLO-rename-term, the artifact key and the version check only; UC-GLO-edit-term-definition
 > Depends on: BR-artifact-key-unique, BR-edit-lock-required, BR-glossary-term-unique, BR-team-scoped-access, DI-artifact-key-assignment, DI-concurrency-control, FR-AI-degradation, SEC-llm-data-minimization
 > See: [use cases](../requirements/use-cases.md#glossary), [art.md](art.md#artifact-keys) (the artifact key machinery every type shares), [architectural-design.md](architectural-design.md#ram-components) (RAM component view)
-> History: first written 2026-11-24, for name-based artifact keys (spec PR #164). 2026-12-03: UC-GLO-edit-term-definition captured as built, then both saves redesigned to refuse a stale version (spec PR #194; see Pending redesign). The rest of the glossary was built before this workflow and is not designed here yet.
+> History: first written 2026-11-24, for name-based artifact keys (spec PR #164). 2026-12-03: UC-GLO-edit-term-definition captured as built, then both saves redesigned to refuse a stale version (spec PR #194) and to keep notes (OI-97), and built the same day. The rest of the glossary was built before this workflow and is not designed here yet.
 
 ## Scope
 
@@ -18,9 +18,9 @@ A glossary term is a requirement artifact of type `GLOSSARY_TERM`, with no docum
 ## Components & classes
 
 - **Changed:** [`GlossaryService`](../../backend/src/main/java/team/projectpulse/ram/glossary/GlossaryService.java) (create takes the key from the request; rename calls `renameKey` when the key changed), [`RamGlossary.vue`](../../frontend/src/pages/ram/RamGlossary.vue) (the create and rename dialogs each get `ArtifactKeyField`).
-- **Unchanged:** [`GlossaryController`](../../backend/src/main/java/team/projectpulse/ram/glossary/GlossaryController.java): its routes already convert the body through `RequirementArtifactDtoToRequirementArtifactConverter`, which now maps `artifactKey`.
+- **Key work, unchanged:** [`GlossaryController`](../../backend/src/main/java/team/projectpulse/ram/glossary/GlossaryController.java) needed no change for keys: its routes already convert the body through `RequirementArtifactDtoToRequirementArtifactConverter`, which now maps `artifactKey`. (It changed for the version check, below.)
 - **Definition:** `GlossaryController.updateGlossaryTermDefinition` → `GlossaryService.updateGlossaryTermDefinition`, which loads the term by id, team and type (`findByIdAndTeamTeamIdAndType`) and copies the content and notes; `RamGlossary.vue` `saveDefinition` sends the whole term it last read.
-- **Version check (changed):** both `GlossaryController` PATCH handlers pass `glossaryTermDto.version()` separately, as `RequirementArtifactController.updateRequirementArtifact` does; both `GlossaryService` methods take it as `expectedVersion`, compare it, and `saveAndFlush`. `RamGlossary.vue` `saveDefinition` and `renameTerm` handle the 409. **Reused:** `ExceptionHandlerAdvice.handleOptimisticLock` (409), `RequirementArtifactRejectedException` (400), `getGlossaryTermById` for the re-read, and the 409 reaction in `RamDocumentEditor.vue`. **Unchanged:** `RequirementArtifactDtoToRequirementArtifactConverter`, which keeps leaving the version out.
+- **Version check (changed):** both `GlossaryController` PATCH handlers pass `glossaryTermDto.version()` separately, as `RequirementArtifactController.updateRequirementArtifact` does; both `GlossaryService` methods take it as `expectedVersion` and check it in `findCurrentGlossaryTerm`, then `saveAndFlush`. **New in `RamGlossary.vue`:** on a 409, `saveDefinition` and `renameTerm` re-read the term (`showCurrentTerm`), show it only if it is still the open term (`showTerm`), and warn (`warnStale`), modelled on the 409 reaction in `RamDocumentEditor.vue`. **Reused:** `ExceptionHandlerAdvice.handleOptimisticLock` (409), `RequirementArtifactRejectedException` (400), `getGlossaryTermById`. **Unchanged:** `RequirementArtifactDtoToRequirementArtifactConverter`, which keeps leaving the version out.
 - **Reused:** everything in [art.md, Artifact keys](art.md#artifact-keys): `ArtifactKeys`, `RequirementArtifactService.createRequirementArtifact`, `renameKey`, `findKeyHolder`, the key-holder and key-suggestion routes, and `ArtifactKeyField.vue`.
 
 ## Sequence
@@ -89,10 +89,10 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 - **Load first, then check the version.** Another team's term is 404 whether or not the body carries a version, so the cross-team refusal never depends on the body. Rejected: `updateRequirementArtifact`'s order (no version is 400 before the load), which would answer another team's term with 400.
 - **One version for the whole term.** A rename and a definition change made at the same time conflict, though they touch different fields. Rejected: merging by field, which no extension asks for, for a record this small.
 - **The definition save also saves the notes (OI-97).** The page has always offered the field, and every other requirement artifact's notes are editable. Rejected: making the field read-only on the glossary page, which leaves terms the only artifacts whose notes cannot change after creation.
-- **On a 409 the page shows the current term in place of what the student typed**, as the document editor does for UC-ART-edit-artifact 10a and as 9a1 and 8b1 say. Rejected: keeping the draft beside the current text, a merge view that costs more than retyping a definition.
+- **On a 409 the page shows the current term in place of what the student typed**, as the document editor does for UC-ART-edit-artifact 10a and as 9a1 and 8b1 say. Rejected: keeping the draft beside the current text, a merge view that costs more than retyping a definition. A long definition makes retyping costly after all; keeping the refused text in every version-checked editor alike is OI-98.
 - **Both saves `saveAndFlush`,** so the returned term carries the new version the page sends next, as `updateRequirementArtifact` does. The rename returns the loaded term after that flush, even when `renameKey` has already saved it, so the version it returns is the stored one.
 - **The refusals reuse `updateRequirementArtifact`'s exceptions.** No version: `RequirementArtifactRejectedException` (400), "The glossary term's version is required to save a change." Stale: `jakarta.persistence.OptimisticLockException`, "This glossary term has been changed by someone else. Please refresh and try again.", which `ExceptionHandlerAdvice.handleOptimisticLock` answers with 409. The version is an `Integer`, compared with `equals`.
-- **The page's own warning names what happened.** The 409's message is the generic one from `handleOptimisticLock` (the specific text is in `data`), and the shared Axios instance toasts it, as it does for the document editor. The page then adds "Someone else changed this term. Its current text is now shown; reapply your change." Rejected: suppressing the shared toast, which no other page does.
+- **The page's own warning names what happened.** The 409's message is the generic one from `handleOptimisticLock` (the specific text is in `data`), and the shared Axios instance toasts it, as it does for the document editor. The page then adds "Someone else changed this term. Its current text is now shown; reapply your change.", or, when the re-read failed, asks the student to reload the page, and when the student has opened another term meanwhile, names the term whose change was not saved. Rejected: suppressing the shared toast, which no other page does.
 - **After a 409 the student is back where the extension sends her.** The definition fields stay editable, showing the current term (9a2, step 5). The rename dialog stays open, with its fields reset to the current name and key (8b2, step 3).
 
 ## Tests
@@ -115,20 +115,5 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 ## Open questions / risks
 
 - **The rest of UC-GLO-rename-term is not built:** the reference preview (steps 5 and 7) and the term-name uniqueness check (4a). Out of scope here; the key work does not depend on them.
-- **UC-GLO-edit-term-definition, where the code departs from the spec beyond 9a and the dropped notes (OI-97):**
+- **UC-GLO-edit-term-definition, where the code departs from the spec:**
   - Steps 6 to 8 (validate, show, confirm) are one Save click; no validation rule is stated for Definition, so 6a has nothing to check.
-
-## Pending redesign
-
-### UC-GLO-edit-term-definition
-
-- **Trigger:** spec PR #194, extension 9a; and OI-97, Notes added to the Details. Behavior changes: a save based on a stale version is refused, and notes are saved.
-- **Changes:** `GlossaryController.updateGlossaryTermDefinition` passes `glossaryTermDto.version()`; `GlossaryService.updateGlossaryTermDefinition` takes `expectedVersion`, refuses a missing (400) or stale (409) one after the load, and `saveAndFlush`es; `RamGlossary.vue` `saveDefinition` re-reads the term on a 409 and warns.
-- **Notes (OI-97):** the service copies `notes` as well as `content`, as the use case's Details now list. The page already sends them.
-- **Tests that assert the old behavior:** `GlossaryTermCreationIntegrationTest.testUpdateDefinitionIgnoresBodyTypeAndKey` calls the service with no version; it gains the current one, assertions unchanged. New rows: main, 9a, and the HTTP row above.
-
-### UC-GLO-rename-term
-
-- **Trigger:** spec PR #194, extension 8b. Behavior changes: a rename based on a stale version is refused.
-- **Changes:** `GlossaryController.renameGlossaryTerm` passes `glossaryTermDto.version()`; `GlossaryService.renameGlossaryTerm` takes `expectedVersion`, checks it after the load and before the title, and `saveAndFlush`es (today an unchanged key returns from `renameKey` unsaved); `RamGlossary.vue` `renameTerm` re-reads the term on a 409, resets the open dialog to the current name and key, and warns.
-- **Tests that assert the old behavior:** `GlossaryTermCreationIntegrationTest.testRenameKeepsTheKeyItWasSent`, `testRenameWithANewKeyRenamesTheKey` and `testRenameWithABadKeyIsRefused` call the service with no version; each gains the current one, assertions unchanged. New rows: 8b, key renamed then saved again, and the HTTP row above.
