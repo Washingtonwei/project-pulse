@@ -466,7 +466,7 @@ public class RequirementArtifactService {
         // 7. Delete the row, for good (the deletion is physical). Hibernate issues DELETE ... WHERE id = ? AND
         //    version = ?, so an edit committed between step 4 and here matches no row and also ends in 409.
         //    FR-change-notification's comment threads and their comments go with it by cascade. Its links cannot: step
-        //    6 refused any, and the entity does not cascade them, so a link committed during this transaction (OI-75)
+        //    5 refused any, and the entity does not cascade them, so a link committed during this transaction (OI-75)
         //    makes the delete fail on its foreign key instead of being deleted with FR-change-notification.
         this.requirementArtifactRepository.delete(existing);
     }
