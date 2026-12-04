@@ -41,7 +41,7 @@ public class GlossaryController {
     @PatchMapping("/teams/{teamId}/glossary-terms/{glossaryTermId}")
     public Result updateGlossaryTermDefinition(@PathVariable Integer teamId, @PathVariable Long glossaryTermId, @Valid @RequestBody RequirementArtifactDto glossaryTermDto) {
         RequirementArtifact update = this.requirementArtifactDtoToRequirementArtifactConverter.convert(glossaryTermDto);
-        RequirementArtifact updatedGlossaryTerm = this.glossaryService.updateGlossaryTermDefinition(teamId, glossaryTermId, update);
+        RequirementArtifact updatedGlossaryTerm = this.glossaryService.updateGlossaryTermDefinition(teamId, glossaryTermId, update, glossaryTermDto.version());
         RequirementArtifactDto updatedGlossaryTermDto = this.requirementArtifactToRequirementArtifactDtoConverter.convert(updatedGlossaryTerm);
         return new Result(true, StatusCode.SUCCESS, "Update glossary term definition successfully", updatedGlossaryTermDto);
     }
@@ -50,7 +50,7 @@ public class GlossaryController {
     @PatchMapping("/teams/{teamId}/glossary-terms/{glossaryTermId}/rename")
     public Result renameGlossaryTerm(@PathVariable Integer teamId, @PathVariable Long glossaryTermId, @Valid @RequestBody RequirementArtifactDto glossaryTermDto) {
         RequirementArtifact update = this.requirementArtifactDtoToRequirementArtifactConverter.convert(glossaryTermDto);
-        RequirementArtifact updatedGlossaryTerm = this.glossaryService.renameGlossaryTerm(teamId, glossaryTermId, update);
+        RequirementArtifact updatedGlossaryTerm = this.glossaryService.renameGlossaryTerm(teamId, glossaryTermId, update, glossaryTermDto.version());
         RequirementArtifactDto updatedGlossaryTermDto = this.requirementArtifactToRequirementArtifactDtoConverter.convert(updatedGlossaryTerm);
         return new Result(true, StatusCode.SUCCESS, "Rename glossary term successfully", updatedGlossaryTermDto);
     }
