@@ -13,13 +13,13 @@ Not covered: the rename preview and the term-name uniqueness of UC-GLO-rename-te
 
 ## Overview
 
-A glossary term is a requirement artifact of type `GLOSSARY_TERM`, with no document section home. Its key is `GLO-<slug>`, chosen by the student through the shared key field, and checked by the same service methods as every other artifact's ([art.md](art.md#artifact-keys)). Creating a term no longer mints `GLO-n`: `GlossaryService` passes the key the request carries to `RequirementArtifactService.createRequirementArtifact`. Renaming a term leaves the key alone; the rename dialog shows the current key, and a changed slug is a deliberate key rename through `renameKey`. Changing a definition is a single Save on the term's page, which writes the term's content and nothing else. A glossary term has no lock (BR-edit-lock-required): both saves carry the version of the term the student last read, and the service refuses one a teammate has since changed.
+A glossary term is a requirement artifact of type `GLOSSARY_TERM`, with no document section home. Its key is `GLO-<slug>`, chosen by the student through the shared key field, and checked by the same service methods as every other artifact's ([art.md](art.md#artifact-keys)). Creating a term no longer mints `GLO-n`: `GlossaryService` passes the key the request carries to `RequirementArtifactService.createRequirementArtifact`. Renaming a term leaves the key alone; the rename dialog shows the current key, and a changed slug is a deliberate key rename through `renameKey`. Changing a definition is a single Save on the term's page, which writes the term's content and notes and nothing else. A glossary term has no lock (BR-edit-lock-required): both saves carry the version of the term the student last read, and the service refuses one a teammate has since changed.
 
 ## Components & classes
 
 - **Changed:** [`GlossaryService`](../../backend/src/main/java/team/projectpulse/ram/glossary/GlossaryService.java) (create takes the key from the request; rename calls `renameKey` when the key changed), [`RamGlossary.vue`](../../frontend/src/pages/ram/RamGlossary.vue) (the create and rename dialogs each get `ArtifactKeyField`).
 - **Unchanged:** [`GlossaryController`](../../backend/src/main/java/team/projectpulse/ram/glossary/GlossaryController.java): its routes already convert the body through `RequirementArtifactDtoToRequirementArtifactConverter`, which now maps `artifactKey`.
-- **Definition:** `GlossaryController.updateGlossaryTermDefinition` → `GlossaryService.updateGlossaryTermDefinition`, which loads the term by id, team and type (`findByIdAndTeamTeamIdAndType`) and copies only the content; `RamGlossary.vue` `saveDefinition` sends the whole term it last read.
+- **Definition:** `GlossaryController.updateGlossaryTermDefinition` → `GlossaryService.updateGlossaryTermDefinition`, which loads the term by id, team and type (`findByIdAndTeamTeamIdAndType`) and copies the content and notes; `RamGlossary.vue` `saveDefinition` sends the whole term it last read.
 - **Version check (changed):** both `GlossaryController` PATCH handlers pass `glossaryTermDto.version()` separately, as `RequirementArtifactController.updateRequirementArtifact` does; both `GlossaryService` methods take it as `expectedVersion`, compare it, and `saveAndFlush`. `RamGlossary.vue` `saveDefinition` and `renameTerm` handle the 409. **Reused:** `ExceptionHandlerAdvice.handleOptimisticLock` (409), `RequirementArtifactRejectedException` (400), `getGlossaryTermById` for the re-read, and the 409 reaction in `RamDocumentEditor.vue`. **Unchanged:** `RequirementArtifactDtoToRequirementArtifactConverter`, which keeps leaving the version out.
 - **Reused:** everything in [art.md, Artifact keys](art.md#artifact-keys): `ArtifactKeys`, `RequirementArtifactService.createRequirementArtifact`, `renameKey`, `findKeyHolder`, the key-holder and key-suggestion routes, and `ArtifactKeyField.vue`.
 
@@ -63,7 +63,7 @@ sequenceDiagram
   C->>GS: updateGlossaryTermDefinition(teamId, id, update, version)
   GS->>GS: load by id, team and GLOSSARY_TERM, 404 if not the team's term
   GS->>GS: no version, 400. A version other than the stored one, OptimisticLockException (9a)
-  GS->>GS: copy content only, saveAndFlush
+  GS->>GS: copy content and notes only, saveAndFlush
   GS-->>G: the term with its new version (step 9), shown in the page and the list
   alt 409, a teammate saved first (9a1, 8b1)
     G->>C: GET glossary-terms/{id}
@@ -77,7 +77,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | `POST /teams/{teamId}/glossary-terms` (changed) | team member | adds `artifactKey` (required, `GLO-` and a slug) | the term with its key | 400 a missing or malformed key (4a); 400 a key another artifact of the team holds, with the holder as `data` (4b, 8a) |
 | `PATCH /teams/{teamId}/glossary-terms/{glossaryTermId}/rename` (changed) | team member | adds `artifactKey` (required: the current key, or a new one); adds `version` (required, the term as last read) | the term, with its new version | 404 not the team's glossary term; 400 no version; 409 a stale version (8b); 400 a malformed new key (4b); 400 a new key another artifact holds, with the holder as `data` (4c, 8a) |
-| `PATCH /teams/{teamId}/glossary-terms/{glossaryTermId}` (changed) | team member | `content`, and `version` (required, the term as last read); any other field is ignored | the term, with its new version | 404 not the team's glossary term; 400 no version; 409 a stale version (9a) |
+| `PATCH /teams/{teamId}/glossary-terms/{glossaryTermId}` (changed) | team member | `content`, `notes`, and `version` (required, the term as last read); any other field is ignored | the term, with its new version | 404 not the team's glossary term; 400 no version; 409 a stale version (9a) |
 
 The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 
@@ -88,6 +88,7 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 - **The service compares the version the student read, explicitly.** `@Version` alone checks against the version the service itself just loaded, so it never sees a teammate's earlier save. Rejected: mapping `version` in the converter, which also feeds the create routes (a non-null version makes Spring Data treat a new term as existing), and which the service would ignore anyway, since it copies fields onto the loaded term.
 - **Load first, then check the version.** Another team's term is 404 whether or not the body carries a version, so the cross-team refusal never depends on the body. Rejected: `updateRequirementArtifact`'s order (no version is 400 before the load), which would answer another team's term with 400.
 - **One version for the whole term.** A rename and a definition change made at the same time conflict, though they touch different fields. Rejected: merging by field, which no extension asks for, for a record this small.
+- **The definition save also saves the notes (OI-97).** The page has always offered the field, and every other requirement artifact's notes are editable. Rejected: making the field read-only on the glossary page, which leaves terms the only artifacts whose notes cannot change after creation.
 - **On a 409 the page shows the current term in place of what the student typed**, as the document editor does for UC-ART-edit-artifact 10a and as 9a1 and 8b1 say. Rejected: keeping the draft beside the current text, a merge view that costs more than retyping a definition.
 - **Both saves `saveAndFlush`,** so the returned term carries the new version the page sends next, as `updateRequirementArtifact` does. The rename returns the loaded term after that flush, even when `renameKey` has already saved it, so the version it returns is the stored one.
 - **The refusals reuse `updateRequirementArtifact`'s exceptions.** No version: `RequirementArtifactRejectedException` (400), "The glossary term's version is required to save a change." Stale: `jakarta.persistence.OptimisticLockException`, "This glossary term has been changed by someone else. Please refresh and try again.", which `ExceptionHandlerAdvice.handleOptimisticLock` answers with 409. The version is an `Integer`, compared with `equals`.
@@ -103,7 +104,7 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 | UC-GLO-create-term, 4b | integration | A key another artifact of the team holds is refused with 400 naming it |
 | UC-GLO-rename-term, key kept | integration | A new term name with the current key renames the term and keeps the key |
 | UC-GLO-rename-term, key renamed (4b, 4c) | integration | A free new key is stored; a malformed one and a held one are refused, and the term's name and key are both unchanged |
-| UC-GLO-edit-term-definition, main | integration | A new definition sent with the current version is stored and returned with the next version; the body's type and key are ignored |
+| UC-GLO-edit-term-definition, main | integration | A new definition and notes sent with the current version are stored and returned with the next version; the body's type, key and title are ignored |
 | UC-GLO-edit-term-definition, 9a | integration | A stale version is refused (`OptimisticLockException`) and the definition is unchanged; no version is refused with 400 and nothing is written |
 | UC-GLO-rename-term, 8b | integration | A rename with a stale version throws `OptimisticLockException`, and the term's name and key are both unchanged; no version is refused with 400 |
 | UC-GLO-rename-term, key renamed, then saved again | integration | After a rename that changes the key, a definition save with the returned version succeeds (the returned version is the stored one) |
@@ -114,16 +115,16 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 ## Open questions / risks
 
 - **The rest of UC-GLO-rename-term is not built:** the reference preview (steps 5 and 7) and the term-name uniqueness check (4a). Out of scope here; the key work does not depend on them.
-- **UC-GLO-edit-term-definition, where the code departs from the spec beyond 9a:**
-  - The page offers an editable Notes field, but the service saves only the content, so a typed note is silently dropped. The use case's Details list only Definition. Logged as OI-97.
+- **UC-GLO-edit-term-definition, where the code departs from the spec beyond 9a and the dropped notes (OI-97):**
   - Steps 6 to 8 (validate, show, confirm) are one Save click; no validation rule is stated for Definition, so 6a has nothing to check.
 
 ## Pending redesign
 
 ### UC-GLO-edit-term-definition
 
-- **Trigger:** spec PR #194, extension 9a. Behavior changes: a save based on a stale version is refused.
+- **Trigger:** spec PR #194, extension 9a; and OI-97, Notes added to the Details. Behavior changes: a save based on a stale version is refused, and notes are saved.
 - **Changes:** `GlossaryController.updateGlossaryTermDefinition` passes `glossaryTermDto.version()`; `GlossaryService.updateGlossaryTermDefinition` takes `expectedVersion`, refuses a missing (400) or stale (409) one after the load, and `saveAndFlush`es; `RamGlossary.vue` `saveDefinition` re-reads the term on a 409 and warns.
+- **Notes (OI-97):** the service copies `notes` as well as `content`, as the use case's Details now list. The page already sends them.
 - **Tests that assert the old behavior:** `GlossaryTermCreationIntegrationTest.testUpdateDefinitionIgnoresBodyTypeAndKey` calls the service with no version; it gains the current one, assertions unchanged. New rows: main, 9a, and the HTTP row above.
 
 ### UC-GLO-rename-term
