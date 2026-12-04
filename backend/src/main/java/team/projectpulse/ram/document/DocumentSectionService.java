@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import team.projectpulse.system.UserUtils;
+import team.projectpulse.system.VersionCheck;
 import team.projectpulse.system.exception.*;
 import team.projectpulse.user.PeerEvaluationUser;
 import team.projectpulse.user.UserRepository;
@@ -109,7 +110,7 @@ public class DocumentSectionService {
      * are ignored.
      *
      * @throws ObjectNotFoundException       if the document section is not in this team's document
-     * @throws IllegalArgumentException      if no version is given
+     * @throws VersionRequiredException      (400) if no version is given
      * @throws OptimisticLockException       (409) if {@code expectedVersion} is stale
      * @throws SectionLockRequiredException  (409) if no one holds the lock
      * @throws SectionAlreadyLockedException (423) if someone else holds it
@@ -118,14 +119,7 @@ public class DocumentSectionService {
         DocumentSection oldDocumentSection = this.documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(documentSectionId, documentId, teamId)
                 .orElseThrow(() -> new ObjectNotFoundException("document section", documentSectionId));
 
-        if (expectedVersion == null) {
-            throw new IllegalArgumentException("Document section version is required for update.");
-        }
-
-        Integer currentVersion = oldDocumentSection.getVersion();
-        if (!expectedVersion.equals(currentVersion)) {
-            throw new OptimisticLockException("Document section has been updated by another user. Please refresh and try again.");
-        }
+        VersionCheck.requireCurrent(expectedVersion, oldDocumentSection.getVersion(), "document section", "save a change");
 
         Instant now = Instant.now();
         DocumentSectionLock lock = oldDocumentSection.getLock();
