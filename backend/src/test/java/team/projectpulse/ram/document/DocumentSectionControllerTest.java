@@ -247,6 +247,33 @@ public class DocumentSectionControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void updateDocumentSection_NoVersion_Refused() throws Exception {
+        // A save without a version is refused with 400, and the version is checked before the lock: Eric, who does not
+        // hold the lock, gets the same 400 rather than the lock's 423.
+        this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/1/lock").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\": \"Locking section for editing\"}").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(true));
+        int version = fetchSectionVersion(1, 1, 1, this.studentJohnToken);
+        String json = """
+                {
+                    "id": 1,
+                    "sectionKey": "INTRODUCTION",
+                    "type": "RICH_TEXT",
+                    "content": "Sent without a version."
+                }
+                """;
+
+        this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/1").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("The document section's version is required to save a change."));
+        this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/1").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentEricToken))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("The document section's version is required to save a change."));
+        assertThat(fetchSectionVersion(1, 1, 1, this.studentJohnToken)).isEqualTo(version);
+    }
+
+    @Test
 
     void updateDocumentSectionWithoutRequirementsArtifacts_LockedByAnotherUser() throws Exception {
         String json = """

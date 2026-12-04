@@ -1516,6 +1516,13 @@ class UseCaseControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void updateUseCase_NoVersion_Refused() throws Exception {
+        // The lock holder's save without the version it read is refused, and nothing of it is stored.
+        assertActorEditRefused(payload -> payload.remove("version"), StatusCode.INVALID_ARGUMENT,
+                "The use case's version is required to save a change.");
+    }
+
+    @Test
     void updateUseCase_PrimaryActorOfAnotherType() throws Exception {
         // Extension 7a: the same refusal on edit, and nothing changes.
         long functionalRequirementId = fetchFirstArtifact(1, "FUNCTIONAL_REQUIREMENT", this.studentJohnToken).getLong("id");

@@ -7,8 +7,10 @@ import team.projectpulse.ram.requirement.RequirementArtifact;
 import team.projectpulse.ram.requirement.RequirementArtifactRepository;
 import team.projectpulse.ram.requirement.RequirementArtifactService;
 import team.projectpulse.ram.requirement.RequirementArtifactType;
+import team.projectpulse.system.VersionCheck;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.system.exception.RequirementArtifactRejectedException;
+import team.projectpulse.system.exception.VersionRequiredException;
 
 @Service
 @Transactional
@@ -51,9 +53,9 @@ public class GlossaryService {
      * else of the term changes here: its name and key change only through {@link #renameGlossaryTerm}. The save is
      * flushed so the returned term carries its new version, which the page sends with its next save.
      *
-     * @throws ObjectNotFoundException              (404) if the term is not one of the team's glossary terms
-     * @throws RequirementArtifactRejectedException (400) if no version is given
-     * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (extension 9a)
+     * @throws ObjectNotFoundException  (404) if the term is not one of the team's glossary terms
+     * @throws VersionRequiredException (400) if no version is given
+     * @throws OptimisticLockException  (409) if {@code expectedVersion} is stale (extension 9a)
      */
     public RequirementArtifact updateGlossaryTermDefinition(Integer teamId, Long glossaryTermId, RequirementArtifact update, Integer expectedVersion) {
         RequirementArtifact oldGlossaryTerm = findCurrentGlossaryTerm(teamId, glossaryTermId, expectedVersion);
@@ -72,7 +74,8 @@ public class GlossaryService {
      * too. A stale version refuses the rename before anything is changed (8b).
      *
      * @throws ObjectNotFoundException              (404) if the term is not one of the team's glossary terms
-     * @throws RequirementArtifactRejectedException (400) if no version is given, or the new key is malformed or held
+     * @throws VersionRequiredException             (400) if no version is given
+     * @throws RequirementArtifactRejectedException (400) if the new key is malformed or held
      * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (extension 8b)
      */
     public RequirementArtifact renameGlossaryTerm(Integer teamId, Long glossaryTermId, RequirementArtifact update, Integer expectedVersion) {
@@ -88,19 +91,14 @@ public class GlossaryService {
 
     /**
      * Loads glossary term {@code glossaryTermId} of {@code teamId} and checks that {@code expectedVersion} is the
-     * version it holds now (BR-edit-lock-required: a glossary term is protected by versioning, not by a lock). The
-     * load comes first, so another team's term is 404 whatever the body carries. For example, Ana and Ben both read
-     * GLO-peer-evaluation at version 3; Ana saves, and it becomes version 4; Ben's save, sent with 3, is refused
-     * here, and nothing of his is written.
+     * version it holds now (BR-edit-lock-required: a glossary term is protected by versioning, not by a lock), through
+     * the check every versioned save shares, {@link VersionCheck#requireCurrent}. The load comes first, so another
+     * team's term is 404 whatever the body carries. For example, Ana and Ben both read GLO-peer-evaluation at version
+     * 3; Ana saves, and it becomes version 4; Ben's save, sent with 3, is refused here, and nothing of his is written.
      */
     private RequirementArtifact findCurrentGlossaryTerm(Integer teamId, Long glossaryTermId, Integer expectedVersion) {
         RequirementArtifact glossaryTerm = findGlossaryTermById(teamId, glossaryTermId);
-        if (expectedVersion == null) {
-            throw new RequirementArtifactRejectedException("The glossary term's version is required to save a change.");
-        }
-        if (!expectedVersion.equals(glossaryTerm.getVersion())) {
-            throw new OptimisticLockException("This glossary term has been changed by someone else. Please refresh and try again.");
-        }
+        VersionCheck.requireCurrent(expectedVersion, glossaryTerm.getVersion(), "glossary term", "save a change");
         return glossaryTerm;
     }
 

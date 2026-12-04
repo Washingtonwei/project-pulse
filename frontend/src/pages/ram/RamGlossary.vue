@@ -319,8 +319,16 @@ async function renameTerm() {
   try {
     // 4c: a new key another artifact holds, asked again now; the term's own key reads as free.
     if (await renameKeyField.value?.recheck()) return
-    // The key it was opened with renames nothing; a different one renames the key too (UC-GLO-rename-term).
-    const payload = { ...currentTerm.value, title: renameValue.value, artifactKey: renameKey.value }
+    // The key it was opened with renames nothing; a different one renames the key too (UC-GLO-rename-term). The
+    // content goes along only because the request is validated as a whole; the rename stores the title and key alone.
+    const payload = {
+      type: 'GLOSSARY_TERM',
+      artifactKey: renameKey.value,
+      title: renameValue.value,
+      content: currentTerm.value.content,
+      notes: currentTerm.value.notes,
+      version: currentTerm.value.version ?? null
+    }
     const result = await renameGlossaryTerm(effectiveTeamId.value, selectedTermId.value, payload)
     currentTerm.value = result.data
     const idx = glossaryTerms.value.findIndex((term) => term.id === selectedTermId.value)
@@ -404,7 +412,16 @@ async function saveDefinition() {
   const termId = selectedTermId.value
   saving.value = true
   try {
-    const payload = { ...currentTerm.value, type: 'GLOSSARY_TERM' }
+    // The save stores the content and notes; the type, key and title go along because the request is validated as a
+    // whole. The version is the one this page last read, so a teammate's save in between is refused (9a).
+    const payload = {
+      type: 'GLOSSARY_TERM',
+      artifactKey: currentTerm.value.artifactKey,
+      title: currentTerm.value.title,
+      content: currentTerm.value.content,
+      notes: currentTerm.value.notes,
+      version: currentTerm.value.version ?? null
+    }
     const result = await updateGlossaryTermDefinition(effectiveTeamId.value, termId, payload)
     showTerm(result.data)
     ElMessage.success('Definition saved')

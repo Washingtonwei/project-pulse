@@ -14,10 +14,12 @@ import team.projectpulse.ram.requirement.RequirementArtifact;
 import team.projectpulse.ram.requirement.RequirementArtifactService;
 import team.projectpulse.ram.requirement.RequirementArtifactType;
 import team.projectpulse.system.UserUtils;
+import team.projectpulse.system.VersionCheck;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.system.exception.SectionAlreadyLockedException;
 import team.projectpulse.system.exception.SectionLockRequiredException;
 import team.projectpulse.system.exception.SectionUnlockNotAllowedException;
+import team.projectpulse.system.exception.VersionRequiredException;
 import team.projectpulse.user.PeerEvaluationUser;
 import team.projectpulse.user.UserRepository;
 
@@ -261,7 +263,8 @@ public class UseCaseService {
      *
      * @throws ObjectNotFoundException       if the use case, an actor id, a business rule id or a condition id names
      *                                       nothing in this team
-     * @throws IllegalArgumentException      if no version is given, the primary actor is missing, an actor is not a
+     * @throws VersionRequiredException      (400) if no version is given
+     * @throws IllegalArgumentException      if the primary actor is missing, an actor is not a
      *                                       stakeholder or an external system, the primary actor is also a
      *                                       secondary actor, a business rule id is not a business rule, or a
      *                                       condition entry is refused (a
@@ -290,14 +293,7 @@ public class UseCaseService {
         List<RequirementArtifact> preconditions = resolveConditions(teamId, references.preconditions(), RequirementArtifactType.PRECONDITION);
         List<RequirementArtifact> postconditions = resolveConditions(teamId, references.postconditions(), RequirementArtifactType.POSTCONDITION);
 
-        if (expectedVersion == null) {
-            throw new IllegalArgumentException("Use case version is required for update.");
-        }
-
-        Integer currentVersion = oldUseCase.getVersion();
-        if (!expectedVersion.equals(currentVersion)) {
-            throw new OptimisticLockException("Use case has been updated by another user. Please refresh and try again.");
-        }
+        VersionCheck.requireCurrent(expectedVersion, oldUseCase.getVersion(), "use case", "save a change");
 
         Instant now = Instant.now();
         UseCaseLock lock = oldUseCase.getLock();

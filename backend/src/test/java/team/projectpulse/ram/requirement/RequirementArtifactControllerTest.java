@@ -532,6 +532,7 @@ public class RequirementArtifactControllerTest extends AbstractIntegrationTest {
 
         JSONObject noVersion = update(9, item("FUNCTIONAL_REQUIREMENT", "No version", "Sent without one."), this.studentJohnToken);
         assertThat(noVersion.getInt("code")).isEqualTo(StatusCode.INVALID_ARGUMENT);
+        assertThat(noVersion.getString("message")).isEqualTo("The requirement artifact's version is required to save a change.");
     }
 
     @Test
@@ -552,6 +553,12 @@ public class RequirementArtifactControllerTest extends AbstractIntegrationTest {
                 .content(item("FUNCTIONAL_REQUIREMENT", "Taken", "Not mine.").put("version", 0).toString()).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentWoodyToken)).andReturn();
         JSONObject response = new JSONObject(result.getResponse().getContentAsString());
         assertThat(response.getInt("code")).isEqualTo(StatusCode.NOT_FOUND);
+
+        // Without a version it is still 404: the team-scoped load comes before the version check, so the answer for
+        // another team's artifact never depends on what the body carries.
+        MvcResult noVersion = this.mockMvc.perform(put(this.baseUrl + "/teams/2/requirement-artifacts/9").contentType(MediaType.APPLICATION_JSON)
+                .content(item("FUNCTIONAL_REQUIREMENT", "Taken", "Not mine.").toString()).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentWoodyToken)).andReturn();
+        assertThat(new JSONObject(noVersion.getResponse().getContentAsString()).getInt("code")).isEqualTo(StatusCode.NOT_FOUND);
     }
 
     @Test
@@ -659,6 +666,8 @@ public class RequirementArtifactControllerTest extends AbstractIntegrationTest {
         // Woody is on team 2: team 1's URL is refused at the route, and team 1's id through team 2's URL is not found.
         assertThat(deleteArtifact(1, fr3, 0, this.studentWoodyToken).getInt("code")).isEqualTo(StatusCode.FORBIDDEN);
         assertThat(deleteArtifact(2, fr3, 0, this.studentWoodyToken).getInt("code")).isEqualTo(StatusCode.NOT_FOUND);
+        // Without a version too: the team-scoped load comes first, so the answer never depends on the version.
+        assertThat(deleteArtifact(2, fr3, null, this.studentWoodyToken).getInt("code")).isEqualTo(StatusCode.NOT_FOUND);
         assertThat(this.requirementArtifactRepository.findById(fr3)).isPresent();
     }
 

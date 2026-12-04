@@ -21,8 +21,10 @@ import team.projectpulse.ram.document.template.DocumentTemplateRegistry.Home;
 import team.projectpulse.ram.requirement.dto.ArtifactKeyHolderDto;
 import team.projectpulse.ram.requirement.dto.ArtifactReferrerDto;
 import team.projectpulse.ram.requirement.dto.ArtifactReferrerDto.Relation;
+import team.projectpulse.system.VersionCheck;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.system.exception.RequirementArtifactRejectedException;
+import team.projectpulse.system.exception.VersionRequiredException;
 import team.projectpulse.team.Team;
 import team.projectpulse.team.TeamRepository;
 
@@ -284,16 +286,15 @@ public class RequirementArtifactService {
      * read, so an ordinary edit renames nothing. The save is flushed so the returned artifact carries its new version,
      * which the editor sends with its next change.
      *
-     * @throws RequirementArtifactRejectedException (400) if no version is given, the artifact's type has no list home
-     *                                              (a glossary term, use case or condition, each edited through its
-     *                                              own use case and lock), the home document is locked for review
-     *                                              (PRE-3), or a new key is malformed or held by another artifact
+     * @throws ObjectNotFoundException              (404) if the artifact is not the team's, checked first
+     * @throws RequirementArtifactRejectedException (400) if the artifact's type has no list home (a glossary term, use
+     *                                              case or condition, each edited through its own use case and lock),
+     *                                              the home document is locked for review (PRE-3), or a new key is
+     *                                              malformed or held by another artifact
+     * @throws VersionRequiredException             (400) if no version is given
      * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (extension 10a)
      */
     public RequirementArtifact updateRequirementArtifact(Integer teamId, Long requirementArtifactId, RequirementArtifact update, Integer expectedVersion) {
-        if (expectedVersion == null) {
-            throw new RequirementArtifactRejectedException("The requirement artifact's version is required to save a change.");
-        }
         RequirementArtifact oldRequirementArtifact = this.requirementArtifactRepository.findByIdAndTeamTeamId(requirementArtifactId, teamId)
                 .orElseThrow(() -> new ObjectNotFoundException("requirement artifact", requirementArtifactId));
         if (!oldRequirementArtifact.getType().hasListHome()) {
@@ -303,9 +304,7 @@ public class RequirementArtifactService {
             throw new RequirementArtifactRejectedException(capitalize(withArticle(label(oldRequirementArtifact.getType())))
                     + " is not edited here: glossary terms are edited in the glossary, and use cases and their conditions in the use case editor.");
         }
-        if (!expectedVersion.equals(oldRequirementArtifact.getVersion())) {
-            throw new OptimisticLockException("This requirement artifact has been changed by someone else. Please refresh and try again.");
-        }
+        VersionCheck.requireCurrent(expectedVersion, oldRequirementArtifact.getVersion(), "requirement artifact", "save a change");
         if (oldRequirementArtifact.getSourceDocumentSection() != null) {
             requireNotLockedForReview(oldRequirementArtifact.getSourceDocumentSection().getDocument());
         }
@@ -380,7 +379,7 @@ public class RequirementArtifactService {
     /**
      * Deletes artifact {@code requirementArtifactId} of {@code teamId} for good (UC-ART-delete-artifact; the deletion is
      * physical, BR-deletion-integrity). Checks, in order: the artifact is the team's, its type has a list home, its home
-     * document is not locked for review (PRE-3), {@code expectedVersion} is current (7a), and nothing refers to it (4a).
+     * document is not locked for review (PRE-3), {@code expectedVersion} is given and current (7a), and nothing refers to it (4a).
      * Then it takes the artifact out of its home's list under the same row lock a create takes, so the items after it
      * move up and the list keeps no gap (a gap in {@code artifact_index} would load as a null item), and deletes the
      * row. Its comment threads go with it by cascade; its links cannot, since a referenced artifact is refused, and the
@@ -390,11 +389,11 @@ public class RequirementArtifactService {
      * the confirm: a teammate may have linked the artifact since. A reference committed during this transaction is not
      * seen; the delete then fails on its foreign key (OI-75).
      *
-     * @throws RequirementArtifactRejectedException (400) for a missing version, a type with no list home, a home
-     *                                              document locked for review, or a referenced artifact (with the
-     *                                              referrers as data)
+     * @throws ObjectNotFoundException              (404) if the artifact is not the team's, checked first
+     * @throws RequirementArtifactRejectedException (400) for a type with no list home, a home document locked for
+     *                                              review, or a referenced artifact (with the referrers as data)
+     * @throws VersionRequiredException             (400) if no version is given
      * @throws OptimisticLockException              (409) if {@code expectedVersion} is stale (7a)
-     * @throws ObjectNotFoundException              (404) if the artifact is not the team's
      */
     // READ COMMITTED, as on the create: the list loaded after the row lock must include every item a teammate has
     // committed, and the reference check must see a link committed after the editor's check. Named in full: the class
@@ -406,19 +405,13 @@ public class RequirementArtifactService {
         // FR-change-notification (nothing refers to it), stakeholder STK-student (UC-create-use-case's primary actor),
         // and the glossary term "Artifact".
 
-        // 1. A version is required (7a). The editor always sends the version it last read, for example DELETE
-        //    /teams/1/requirement-artifacts/11?version=0 for FR-change-notification; a call without one is refused
-        //    here, before any read, as the PUT does.
-        if (expectedVersion == null) {
-            throw new RequirementArtifactRejectedException("The requirement artifact's version is required to delete it.");
-        }
-
-        // 2. The artifact must be the team's (BR-team-scoped-access). Loading by id AND team is the check: Woody, on
-        //    team 2, sending FR-change-notification's id 11 through /teams/2/... finds nothing and gets 404, never team
-        //    1's row.
+        // 1. The artifact must be the team's (BR-team-scoped-access). Loading by id AND team is the check, and it comes
+        //    first, so the answer does not depend on what else the request carries: Woody, on team 2, sending
+        //    FR-change-notification's id 11 through /teams/2/... finds nothing and gets 404, never team 1's row, with
+        //    a version or without one.
         RequirementArtifact existing = this.findRequirementArtifactById(teamId, requirementArtifactId);
 
-        // 3. Only a type with a list home is deleted here. A glossary term, use case or condition has its own delete
+        // 2. Only a type with a list home is deleted here. A glossary term, use case or condition has its own delete
         //    use case and rules (UC-GLO-delete-term, the use case editor), so deleting the "Artifact" glossary term
         //    through this route is refused with "A glossary term is not deleted here: ...".
         if (!existing.getType().hasListHome()) {
@@ -426,24 +419,24 @@ public class RequirementArtifactService {
                     + " is not deleted here: glossary terms are deleted in the glossary, and use cases and their conditions in the use case editor.");
         }
 
-        // 4. The home document must not be locked for review (PRE-3, BR-review-lock). While team 1's SRS is
+        // 3. The home document must not be locked for review (PRE-3, BR-review-lock). While team 1's SRS is
         //    SUBMITTED, nobody can delete FR-change-notification, just as nobody can edit it. This reads the home
         //    section and its document, but not the section's requirementArtifacts: that list must load only after the
-        //    row lock in step 7, or it could come from a snapshot that misses a teammate's create, and closing up the
+        //    row lock in step 6, or it could come from a snapshot that misses a teammate's create, and closing up the
         //    list would then leave a gap.
         DocumentSection home = existing.getSourceDocumentSection();
         if (home != null) {
             requireNotLockedForReview(home.getDocument());
         }
 
-        // 5. The version must be current (7a). John opened FR-change-notification at version 0; Eric then saved a
-        //    new wording (version 1). John's delete with version=0 is refused with 409, so he never deletes text he has
-        //    not seen; the editor then shows him FR-change-notification's current details.
-        if (!expectedVersion.equals(existing.getVersion())) {
-            throw new OptimisticLockException("This requirement artifact has been changed by someone else. Please refresh and try again.");
-        }
+        // 4. The version must be given and current (7a). The editor always sends the version it last read, for example
+        //    DELETE /teams/1/requirement-artifacts/11?version=0 for FR-change-notification; a call without one is
+        //    refused with 400. John opened FR-change-notification at version 0; Eric then saved a new wording (version
+        //    1). John's delete with version=0 is refused with 409, so he never deletes text he has not seen; the editor
+        //    then shows him FR-change-notification's current details.
+        VersionCheck.requireCurrent(expectedVersion, existing.getVersion(), "requirement artifact", "delete it");
 
-        // 6. Nothing may refer to it (4a, BR-deletion-integrity). The editor asked findReferences before the
+        // 5. Nothing may refer to it (4a, BR-deletion-integrity). The editor asked findReferences before the
         //    confirm, but a teammate may have linked the artifact since, so the check runs again here, at READ
         //    COMMITTED, where it sees every committed link. Deleting FR-user-authentication is refused with
         //    "FR-user-authentication cannot be deleted while other artifacts refer to it: the link
@@ -456,7 +449,7 @@ public class RequirementArtifactService {
                     + describe(existing, referrers) + ". Remove or repoint these references first.", referrers);
         }
 
-        // 7. Take it out of its home list. Lock the home section's row first, then load the list, so a create or
+        // 6. Take it out of its home list. Lock the home section's row first, then load the list, so a create or
         //    delete running at the same time in that section waits its turn, and the list read here holds every
         //    committed item. Removing FR-change-notification from the functional requirement list
         //    [FR-user-authentication, FR-input-validation, FR-change-notification, FR-audit-log] makes Hibernate
@@ -470,10 +463,10 @@ public class RequirementArtifactService {
             section.getRequirementArtifacts().remove(existing);
         }
 
-        // 8. Delete the row, for good (the deletion is physical). Hibernate issues DELETE ... WHERE id = ? AND
-        //    version = ?, so an edit committed between step 5 and here matches no row and also ends in 409.
+        // 7. Delete the row, for good (the deletion is physical). Hibernate issues DELETE ... WHERE id = ? AND
+        //    version = ?, so an edit committed between step 4 and here matches no row and also ends in 409.
         //    FR-change-notification's comment threads and their comments go with it by cascade. Its links cannot: step
-        //    6 refused any, and the entity does not cascade them, so a link committed during this transaction (OI-75)
+        //    5 refused any, and the entity does not cascade them, so a link committed during this transaction (OI-75)
         //    makes the delete fail on its foreign key instead of being deleted with FR-change-notification.
         this.requirementArtifactRepository.delete(existing);
     }

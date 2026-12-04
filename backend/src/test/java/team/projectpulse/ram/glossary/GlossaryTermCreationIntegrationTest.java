@@ -10,6 +10,7 @@ import team.projectpulse.ram.requirement.RequirementArtifact;
 import team.projectpulse.ram.requirement.RequirementArtifactRepository;
 import team.projectpulse.ram.requirement.RequirementArtifactType;
 import team.projectpulse.system.exception.RequirementArtifactRejectedException;
+import team.projectpulse.system.exception.VersionRequiredException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -245,7 +246,7 @@ public class GlossaryTermCreationIntegrationTest extends AbstractIntegrationTest
         update.setContent("A definition sent without a version.");
 
         assertThatThrownBy(() -> this.glossaryService.updateGlossaryTermDefinition(TEAM_1, term.getId(), update, null))
-                .isInstanceOf(RequirementArtifactRejectedException.class)
+                .isInstanceOf(VersionRequiredException.class)
                 .hasMessage("The glossary term's version is required to save a change.");
         assertThat(reread(term.getId()).getContent()).isEqualTo("A definition.");
     }
@@ -265,7 +266,8 @@ public class GlossaryTermCreationIntegrationTest extends AbstractIntegrationTest
                 .isInstanceOf(OptimisticLockException.class);
         assertThatThrownBy(() -> this.glossaryService.renameGlossaryTerm(TEAM_1, term.getId(),
                 submitted(RequirementArtifactType.GLOSSARY_TERM, "GLO-renamed", "Renamed"), null))
-                .isInstanceOf(RequirementArtifactRejectedException.class);
+                .isInstanceOf(VersionRequiredException.class)
+                .hasMessage("The glossary term's version is required to save a change.");
         RequirementArtifact stored = reread(term.getId());
         assertThat(stored.getTitle()).isEqualTo("Renamable");
         assertThat(stored.getArtifactKey()).isEqualTo("GLO-renamable");
