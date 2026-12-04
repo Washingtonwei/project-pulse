@@ -232,12 +232,16 @@ class GlossaryControllerTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value(StatusCode.CONFLICT));
     }
 
-    /** The body the page sends to save a definition: the term as read, with the new definition and the version it read. */
+    /**
+     * The body the page sends to save a definition: the term as read, with the new definition and the version it read.
+     * The notes go back as read, as the page sends them, since the definition save stores whatever notes it is sent.
+     */
     private static String definitionBody(JSONObject term, String definition, int version) throws Exception {
         return new JSONObject()
                 .put("type", "GLOSSARY_TERM")
                 .put("title", term.getString("title"))
                 .put("content", definition)
+                .put("notes", term.opt("notes"))
                 .put("version", version)
                 .toString();
     }
