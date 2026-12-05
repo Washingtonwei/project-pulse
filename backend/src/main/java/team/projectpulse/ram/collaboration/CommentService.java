@@ -1,6 +1,5 @@
 package team.projectpulse.ram.collaboration;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import team.projectpulse.ram.collaboration.converter.CommentDtoToCommentConverter;
@@ -26,7 +25,6 @@ public class CommentService {
     private final RequirementArtifactService requirementArtifactService;
     private final CommentDtoToCommentConverter commentDtoToCommentConverter;
 
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "RequirementArtifactService is an injected Spring singleton, shared by design; CommentService holds it to call its find method, not as internal state.")
     public CommentService(CommentThreadRepository commentThreadRepository, CommentRepository commentRepository, DocumentService documentService, DocumentSectionService documentSectionService, RequirementArtifactService requirementArtifactService, CommentDtoToCommentConverter commentDtoToCommentConverter) {
         this.commentThreadRepository = commentThreadRepository;
         this.commentRepository = commentRepository;

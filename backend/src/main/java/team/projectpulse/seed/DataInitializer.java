@@ -1,5 +1,6 @@
 package team.projectpulse.seed;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import team.projectpulse.activity.Activity;
 import team.projectpulse.activity.ActivityCategory;
 import team.projectpulse.activity.ActivityRepository;
@@ -55,6 +56,7 @@ public class DataInitializer implements CommandLineRunner {
     private final CommentThreadRepository commentThreadRepository;
 
 
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "RequirementArtifactService is an injected Spring singleton, shared by design; DataInitializer holds it to call it, not as internal state.")
     public DataInitializer(CourseRepository courseRepository, InstructorRepository instructorRepository, PeerEvaluationRepository peerEvaluationRepository, ActivityRepository activityRepository, PasswordEncoder passwordEncoder, UserInvitationRepository userInvitationRepository, RequirementArtifactService requirementArtifactService, ArtifactLinkRepository artifactLinkRepository, UseCaseService useCaseService, DocumentTemplateRegistry documentTemplateRegistry, DocumentRepository documentRepository, CommentThreadRepository commentThreadRepository) {
         this.courseRepository = courseRepository;
         this.instructorRepository = instructorRepository;

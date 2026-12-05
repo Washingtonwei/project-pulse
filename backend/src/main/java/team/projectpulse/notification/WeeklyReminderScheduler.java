@@ -1,5 +1,6 @@
 package team.projectpulse.notification;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +39,7 @@ public class WeeklyReminderScheduler {
     private final boolean enabled; // Toggle for enabling/disabling reminders
 
 
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "SectionService is an injected Spring singleton, shared by design; the scheduler holds it to call it, not as internal state.")
     public WeeklyReminderScheduler(SectionService sectionService,
                                    SubmissionStatusService submissionStatusService,
                                    ReminderService reminderService,

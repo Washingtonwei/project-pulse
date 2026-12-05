@@ -1,6 +1,5 @@
 package team.projectpulse.ram.requirement;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -27,7 +26,6 @@ public class ArtifactLinkService {
     private final TeamRepository teamRepository;
     private final ArtifactLinkRepository artifactLinkRepository;
 
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "RequirementArtifactService is an injected Spring singleton, shared by design; ArtifactLinkService holds it to call its find method, not as internal state.")
     public ArtifactLinkService(RequirementArtifactService requirementArtifactService, TeamRepository teamRepository, ArtifactLinkRepository artifactLinkRepository) {
         this.requirementArtifactService = requirementArtifactService;
         this.teamRepository = teamRepository;
