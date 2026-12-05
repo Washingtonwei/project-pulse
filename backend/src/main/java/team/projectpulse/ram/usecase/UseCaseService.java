@@ -177,11 +177,7 @@ public class UseCaseService {
      * @throws ObjectNotFoundException if the use case is not found, or belongs to another team
      */
     public UseCaseLock findUseCaseLock(Integer teamId, Long useCaseId) {
-        UseCase useCase = this.useCaseRepository.findByIdWithScalars(useCaseId, teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("use case", useCaseId));
-
-        useCase.initLockIfMissing();
-        UseCaseLock lock = useCase.getLock();
+        UseCaseLock lock = findUseCaseByIdBasic(teamId, useCaseId).getLock();
 
         Instant now = Instant.now();
         if (lock.isExpired(now)) {
@@ -275,15 +271,15 @@ public class UseCaseService {
      * @throws SectionAlreadyLockedException (423) if someone else holds it
      */
     public UseCase updateUseCase(Integer teamId, Long useCaseId, UseCase update, UseCaseReferences references, Integer expectedVersion) {
-        UseCase oldUseCase = this.useCaseRepository.findByIdAndArtifactTeamTeamId(useCaseId, teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("use case", useCaseId));
+        // A use case that has never been locked has no lock row yet, and this load creates one. Nobody holds it, so the
+        // lock check below refuses the save, and the refusal rolls the new row back with everything else.
+        UseCase oldUseCase = findUseCaseByIdBasic(teamId, useCaseId);
         // Load the whole step tree in one query, rather than one query per step and per extension once the steps
         // are revised below. The team-scoped query above has just authorized this id in this transaction, which is
-        // the condition findByIdWithStepGraph requires, and nothing is modified yet, so the query flushes nothing.
+        // the condition findByIdWithStepGraph requires. The only change pending is that new lock: its row is in
+        // use_case_lock (UseCase.lock is the mappedBy side, so the use_case row is not dirtied), a table this query does
+        // not read, so the query has nothing to flush first. Were it flushed early, the refusal would still roll it back.
         this.useCaseRepository.findByIdWithStepGraph(useCaseId);
-        // A use case that has never been locked has no lock row yet, and this creates one. Nobody holds it, so the lock
-        // check below refuses the save, and the refusal rolls the new row back with everything else.
-        oldUseCase.initLockIfMissing();
 
         // Resolve and check the incoming references before doing any version or lock work, and before any write. Both
         // resolve methods only read and return what they found, so a refused request leaves the database untouched;

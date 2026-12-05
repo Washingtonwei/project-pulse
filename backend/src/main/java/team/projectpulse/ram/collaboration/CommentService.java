@@ -1,15 +1,16 @@
 package team.projectpulse.ram.collaboration;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import team.projectpulse.ram.collaboration.converter.CommentDtoToCommentConverter;
 import team.projectpulse.ram.collaboration.dto.CommentDto;
-import team.projectpulse.ram.document.DocumentRepository;
 import team.projectpulse.ram.document.DocumentSection;
-import team.projectpulse.ram.document.DocumentSectionRepository;
+import team.projectpulse.ram.document.DocumentSectionService;
+import team.projectpulse.ram.document.DocumentService;
 import team.projectpulse.ram.document.RequirementDocument;
 import team.projectpulse.ram.requirement.RequirementArtifact;
-import team.projectpulse.ram.requirement.RequirementArtifactRepository;
+import team.projectpulse.ram.requirement.RequirementArtifactService;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 
 import java.util.List;
@@ -20,17 +21,18 @@ public class CommentService {
 
     private final CommentThreadRepository commentThreadRepository;
     private final CommentRepository commentRepository;
-    private final DocumentRepository documentRepository;
-    private final DocumentSectionRepository documentSectionRepository;
-    private final RequirementArtifactRepository requirementArtifactRepository;
+    private final DocumentService documentService;
+    private final DocumentSectionService documentSectionService;
+    private final RequirementArtifactService requirementArtifactService;
     private final CommentDtoToCommentConverter commentDtoToCommentConverter;
 
-    public CommentService(CommentThreadRepository commentThreadRepository, CommentRepository commentRepository, DocumentRepository documentRepository, DocumentSectionRepository documentSectionRepository, RequirementArtifactRepository requirementArtifactRepository, CommentDtoToCommentConverter commentDtoToCommentConverter) {
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "RequirementArtifactService is an injected Spring singleton, shared by design; CommentService holds it to call its find method, not as internal state.")
+    public CommentService(CommentThreadRepository commentThreadRepository, CommentRepository commentRepository, DocumentService documentService, DocumentSectionService documentSectionService, RequirementArtifactService requirementArtifactService, CommentDtoToCommentConverter commentDtoToCommentConverter) {
         this.commentThreadRepository = commentThreadRepository;
         this.commentRepository = commentRepository;
-        this.documentRepository = documentRepository;
-        this.documentSectionRepository = documentSectionRepository;
-        this.requirementArtifactRepository = requirementArtifactRepository;
+        this.documentService = documentService;
+        this.documentSectionService = documentSectionService;
+        this.requirementArtifactService = requirementArtifactService;
         this.commentDtoToCommentConverter = commentDtoToCommentConverter;
     }
 
@@ -39,7 +41,7 @@ public class CommentService {
 //        authz.assertCanViewThreads(teamId);
 
         // The document must belong to this team; an out-of-scope id is simply not found.
-        documentRepository.findByIdAndTeamTeamId(documentId, teamId).orElseThrow(() -> new ObjectNotFoundException("document", documentId));
+        documentService.findDocumentByIdBasic(teamId, documentId);
         return commentThreadRepository.findCommentThreadsForDocumentWithComments(teamId, documentId);
     }
 
@@ -47,7 +49,7 @@ public class CommentService {
 //        authz.assertCanViewThreads(teamId);
 
         // The section must belong to this document and this team.
-        documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(documentSectionId, documentId, teamId).orElseThrow(() -> new ObjectNotFoundException("document section", documentSectionId));
+        documentSectionService.findDocumentSectionById(teamId, documentId, documentSectionId);
 
         return commentThreadRepository.findCommentThreadsForDocumentSectionWithComments(teamId, documentSectionId);
     }
@@ -55,7 +57,7 @@ public class CommentService {
     public List<CommentThread> listThreadsForArtifact(Integer teamId, Long artifactId) {
 //        authz.assertCanViewThreads(teamId);
 
-        requirementArtifactRepository.findByIdAndTeamTeamId(artifactId, teamId).orElseThrow(() -> new ObjectNotFoundException("artifact", artifactId));
+        requirementArtifactService.findRequirementArtifactById(teamId, artifactId);
         return commentThreadRepository.findCommentThreadsForRequirementArtifactWithComments(teamId, artifactId);
     }
 
@@ -63,7 +65,7 @@ public class CommentService {
     public CommentThread createThreadForDocument(Integer teamId, Long documentId, CommentDto firstCommentDto) {
 //        authz.assertCanComment(teamId);
 
-        RequirementDocument doc = documentRepository.findByIdAndTeamTeamId(documentId, teamId).orElseThrow(() -> new ObjectNotFoundException("document", documentId));
+        RequirementDocument doc = documentService.findDocumentByIdBasic(teamId, documentId);
 
 //        var user = currentUserService.getCurrentUserOrThrow();
 
@@ -83,7 +85,7 @@ public class CommentService {
     public CommentThread createThreadForSection(Integer teamId, Long documentId, Long sectionId, CommentDto firstCommentDto) {
 //        authz.assertCanComment(teamId);
 
-        DocumentSection section = documentSectionRepository.findByIdAndDocumentIdAndDocumentTeamTeamId(sectionId, documentId, teamId).orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        DocumentSection section = documentSectionService.findDocumentSectionById(teamId, documentId, sectionId);
 
 //        var user = currentUserService.getCurrentUserOrThrow();
 
@@ -105,7 +107,7 @@ public class CommentService {
     public CommentThread createThreadForArtifact(Integer teamId, Long artifactId, CommentDto firstCommentDto) {
 //        authz.assertCanComment(teamId);
 
-        RequirementArtifact artifact = requirementArtifactRepository.findByIdAndTeamTeamId(artifactId, teamId).orElseThrow(() -> new ObjectNotFoundException("artifact", artifactId));
+        RequirementArtifact artifact = requirementArtifactService.findRequirementArtifactById(teamId, artifactId);
 
 //        var user = currentUserService.getCurrentUserOrThrow();
 

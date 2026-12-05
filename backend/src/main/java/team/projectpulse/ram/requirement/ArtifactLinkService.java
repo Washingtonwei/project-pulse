@@ -1,5 +1,6 @@
 package team.projectpulse.ram.requirement;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -22,12 +23,13 @@ import java.util.stream.Collectors;
 @Transactional
 public class ArtifactLinkService {
 
-    private final RequirementArtifactRepository requirementArtifactRepository;
+    private final RequirementArtifactService requirementArtifactService;
     private final TeamRepository teamRepository;
     private final ArtifactLinkRepository artifactLinkRepository;
 
-    public ArtifactLinkService(RequirementArtifactRepository requirementArtifactRepository, TeamRepository teamRepository, ArtifactLinkRepository artifactLinkRepository) {
-        this.requirementArtifactRepository = requirementArtifactRepository;
+    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "RequirementArtifactService is an injected Spring singleton, shared by design; ArtifactLinkService holds it to call its find method, not as internal state.")
+    public ArtifactLinkService(RequirementArtifactService requirementArtifactService, TeamRepository teamRepository, ArtifactLinkRepository artifactLinkRepository) {
+        this.requirementArtifactService = requirementArtifactService;
         this.teamRepository = teamRepository;
         this.artifactLinkRepository = artifactLinkRepository;
     }
@@ -52,10 +54,8 @@ public class ArtifactLinkService {
     public ArtifactLink createArtifactLink(Integer teamId, CreateArtifactLinkRequest createArtifactLinkRequest) {
         Team team = this.teamRepository.findById(teamId)
                 .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
-        RequirementArtifact sourceArtifact = this.requirementArtifactRepository.findByIdAndTeamTeamId(createArtifactLinkRequest.sourceArtifactId(), teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("requirement artifact", createArtifactLinkRequest.sourceArtifactId()));
-        RequirementArtifact targetArtifact = this.requirementArtifactRepository.findByIdAndTeamTeamId(createArtifactLinkRequest.targetArtifactId(), teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("requirement artifact", createArtifactLinkRequest.targetArtifactId()));
+        RequirementArtifact sourceArtifact = this.requirementArtifactService.findRequirementArtifactById(teamId, createArtifactLinkRequest.sourceArtifactId());
+        RequirementArtifact targetArtifact = this.requirementArtifactService.findRequirementArtifactById(teamId, createArtifactLinkRequest.targetArtifactId());
 
         ArtifactLink artifactLink = new ArtifactLink();
         artifactLink.setTeam(team);
@@ -70,16 +70,14 @@ public class ArtifactLinkService {
     }
 
     public ArtifactLink updateArtifactLink(Integer teamId, Long artifactLinkId, UpdateArtifactLinkRequest updateArtifactLinkRequest) {
-        return this.artifactLinkRepository.findByIdAndTeamTeamId(artifactLinkId, teamId).map(oldArtifactLink -> {
-            oldArtifactLink.setType(updateArtifactLinkRequest.type());
-            oldArtifactLink.setNotes(updateArtifactLinkRequest.notes());
-            return this.artifactLinkRepository.save(oldArtifactLink);
-        }).orElseThrow(() -> new ObjectNotFoundException("artifact link", artifactLinkId));
+        ArtifactLink oldArtifactLink = getArtifactLinkById(teamId, artifactLinkId);
+        oldArtifactLink.setType(updateArtifactLinkRequest.type());
+        oldArtifactLink.setNotes(updateArtifactLinkRequest.notes());
+        return this.artifactLinkRepository.save(oldArtifactLink);
     }
 
     public void deleteArtifactLink(Integer teamId, Long artifactLinkId) {
-        ArtifactLink artifactLink = this.artifactLinkRepository.findByIdAndTeamTeamId(artifactLinkId, teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("artifact link", artifactLinkId));
+        ArtifactLink artifactLink = getArtifactLinkById(teamId, artifactLinkId);
 
         // Remove bi-directional relationships
         RequirementArtifact sourceArtifact = artifactLink.getSourceArtifact();

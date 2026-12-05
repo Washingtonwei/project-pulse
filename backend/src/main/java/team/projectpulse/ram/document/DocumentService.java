@@ -135,12 +135,9 @@ public class DocumentService {
 
     // Only status can be updated for now
     public RequirementDocument updateRequirementDocument(Integer teamId, Long documentId, RequirementDocument update) {
-        return this.documentRepository.findByIdAndTeamTeamId(documentId, teamId)
-                .map(oldDocument -> {
-                    oldDocument.setStatus(update.getStatus());
-                    return this.documentRepository.save(oldDocument);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("document", documentId));
+        RequirementDocument oldDocument = findDocumentByIdBasic(teamId, documentId);
+        oldDocument.setStatus(update.getStatus());
+        return this.documentRepository.save(oldDocument);
     }
 
 
