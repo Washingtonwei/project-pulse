@@ -64,7 +64,8 @@ public class DocumentService {
      */
     public RequirementDocument findDocumentByIdWithFullGraph(Integer teamId, Long documentId) {
         // Query 1: Load RequirementDocument with scalar relationships
-        RequirementDocument document = findDocumentByIdBasic(teamId, documentId);
+        RequirementDocument document = this.documentRepository.findByIdWithScalars(documentId, teamId)
+                .orElseThrow(() -> new ObjectNotFoundException("document", documentId));
 
         // Query 2: Load the sections hierarchy
         this.documentRepository.findByIdWithSectionGraph(documentId);

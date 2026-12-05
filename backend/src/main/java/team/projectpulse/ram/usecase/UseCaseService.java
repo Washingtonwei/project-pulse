@@ -91,7 +91,8 @@ public class UseCaseService {
         // Query 1: Load UseCase with scalar relationships, scoped to the owning team.
         // Queries 2 and 3 only hydrate collections on an entity this query already
         // authorized, so they stay keyed on id alone.
-        UseCase useCase = findUseCaseByIdBasic(teamId, id);
+        UseCase useCase = this.useCaseRepository.findByIdWithScalars(id, teamId)
+                .orElseThrow(() -> new ObjectNotFoundException("use case", id));
 
         // Query 2: Load ManyToMany collections
         // This populates the artifact's outgoing links (the actors), its incoming links with their sources (the
@@ -104,6 +105,7 @@ public class UseCaseService {
 
         // Return the fully loaded entity
         // All collections are now populated in the same instance
+        useCase.initLockIfMissing();
         return useCase;
     }
 
