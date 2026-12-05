@@ -56,4 +56,29 @@ class UserServiceTest {
                 .hasMessage("Could not find user with Id 99 :(");
     }
 
+    @Test
+    void findUserByEmailFound() {
+        // Given
+        Student john = new Student("j.smith@abc.edu", "John", "Smith", "j.smith@abc.edu", "123456", true, "student");
+        given(this.userRepository.findByEmail("j.smith@abc.edu")).willReturn(Optional.of(john));
+
+        // When
+        Optional<PeerEvaluationUser> found = this.userService.findUserByEmail("j.smith@abc.edu");
+
+        // Then
+        assertThat(found).containsSame(john);
+    }
+
+    @Test
+    void findUserByEmailAbsentIsEmptyNotAnException() {
+        // Given: an address with no account yet, which the instructor invitation treats as "send an invitation".
+        given(this.userRepository.findByEmail("new.ta@abc.edu")).willReturn(Optional.empty());
+
+        // When
+        Optional<PeerEvaluationUser> found = this.userService.findUserByEmail("new.ta@abc.edu");
+
+        // Then
+        assertThat(found).isEmpty();
+    }
+
 }

@@ -14,7 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import team.projectpulse.user.PeerEvaluationUser;
-import team.projectpulse.user.UserRepository;
+import team.projectpulse.user.UserService;
 import team.projectpulse.user.userinvitation.UserInvitationService;
 
 import java.util.ArrayList;
@@ -31,16 +31,16 @@ public class SectionService {
     private final RubricService rubricService;
     private final InstructorService instructorService;
     private final UserUtils userUtils;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final UserInvitationService userInvitationService;
 
 
-    public SectionService(SectionRepository sectionRepository, RubricService rubricService, InstructorService instructorService, UserUtils userUtils, UserRepository userRepository, UserInvitationService userInvitationService) {
+    public SectionService(SectionRepository sectionRepository, RubricService rubricService, InstructorService instructorService, UserUtils userUtils, UserService userService, UserInvitationService userInvitationService) {
         this.sectionRepository = sectionRepository;
         this.rubricService = rubricService;
         this.instructorService = instructorService;
         this.userUtils = userUtils;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.userInvitationService = userInvitationService;
     }
 
@@ -161,7 +161,7 @@ public class SectionService {
             String email = rawEmail.strip().toLowerCase(Locale.ROOT);
 
             // Check if user with this email already exists
-            PeerEvaluationUser existingUser = this.userRepository.findByEmail(email).orElse(null);
+            PeerEvaluationUser existingUser = this.userService.findUserByEmail(email).orElse(null);
 
             if (existingUser != null) {
                 // User exists - check if they're an instructor

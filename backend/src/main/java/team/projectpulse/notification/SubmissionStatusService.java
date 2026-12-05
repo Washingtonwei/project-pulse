@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import team.projectpulse.activity.ActivityService;
 import team.projectpulse.evaluation.EvaluationService;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
+import team.projectpulse.student.StudentService;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * as not having submitted and a student who is reminded are always the same student.
  *
  * <p>Submissions are read through the {@code activity} and {@code evaluation} service layers, never their
- * repositories (MNT-feature-locality).
+ * repositories (MNT-feature-locality), and the course section's students through {@code StudentService}.
  */
 @Service
 @Transactional
@@ -34,13 +34,13 @@ public class SubmissionStatusService {
             .thenComparing(Student::getLastName, String.CASE_INSENSITIVE_ORDER)
             .thenComparing(Student::getFirstName, String.CASE_INSENSITIVE_ORDER);
 
-    private final StudentRepository studentRepository;
+    private final StudentService studentService;
     private final ActivityService activityService;
     private final EvaluationService evaluationService;
 
 
-    public SubmissionStatusService(StudentRepository studentRepository, ActivityService activityService, EvaluationService evaluationService) {
-        this.studentRepository = studentRepository;
+    public SubmissionStatusService(StudentService studentService, ActivityService activityService, EvaluationService evaluationService) {
+        this.studentService = studentService;
         this.activityService = activityService;
         this.evaluationService = evaluationService;
     }
@@ -60,7 +60,7 @@ public class SubmissionStatusService {
     public Map<Student, List<SubmittableItem>> findOwedItems(Integer sectionId, Collection<SubmittableItem> items, String week) {
         // Only a student who is on a team and whose account is active owes anything (BR-team-assignment-required,
         // BR-student-lifecycle), and only such a student counts as a teammate she must evaluate
-        List<Student> eligible = this.studentRepository.findBySectionSectionId(sectionId).stream()
+        List<Student> eligible = this.studentService.findStudentsBySectionId(sectionId).stream()
                 .filter(student -> student.getTeam() != null && student.isEnabled())
                 .sorted(BY_TEAM_THEN_NAME)
                 .toList();

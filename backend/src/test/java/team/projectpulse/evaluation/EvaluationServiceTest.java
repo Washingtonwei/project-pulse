@@ -8,7 +8,6 @@ import team.projectpulse.section.Section;
 import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
 import team.projectpulse.student.StudentService;
-import team.projectpulse.student.StudentRepository;
 import team.projectpulse.system.exception.PeerEvaluationIllegalArgumentException;
 import team.projectpulse.team.Team;
 import team.projectpulse.user.MyUserPrincipal;
@@ -39,8 +38,6 @@ class EvaluationServiceTest {
 
     @Mock
     PeerEvaluationRepository evaluationRepository;
-    @Mock
-    StudentRepository studentRepository;
 
     @Mock
     StudentService studentService;
@@ -567,7 +564,7 @@ class EvaluationServiceTest {
     void testGenerateWeeklyPeerEvaluationReportForSection() {
         // Given
         given(this.sectionService.findSectionById(anyInt())).willReturn(new Section("2023-2024", LocalDate.of(2023, 8, 14), LocalDate.of(2024, 4, 29), true, DayOfWeek.MONDAY, LocalTime.of(23, 59), DayOfWeek.TUESDAY, LocalTime.of(23, 59)));
-        given(this.studentRepository.findBySectionSectionId(anyInt())).willReturn(this.students);
+        given(this.studentService.findStudentsBySectionId(anyInt())).willReturn(this.students);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 3)).willReturn(this.johnsEvaluations);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 4)).willReturn(this.ericsW31Evaluations);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 5)).willReturn(this.woodysEvaluations);

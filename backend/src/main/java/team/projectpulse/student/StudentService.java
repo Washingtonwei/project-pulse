@@ -80,6 +80,10 @@ public class StudentService {
         return this.studentRepository.findByTeamTeamId(teamId);
     }
 
+    public List<Student> findStudentsBySectionId(Integer sectionId) {
+        return this.studentRepository.findBySectionSectionId(sectionId);
+    }
+
     public Student saveStudent(Student newStudent, Integer courseId, Integer sectionId, String registrationToken, String role) {
         // Validate user invitation
         this.userInvitationService.validateUserInvitation(newStudent.getEmail(), registrationToken, courseId, sectionId, role);

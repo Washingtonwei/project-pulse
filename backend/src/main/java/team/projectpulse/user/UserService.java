@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @Transactional
@@ -38,8 +39,17 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new ObjectNotFoundException("user", userId));
     }
 
+    /**
+     * The user with this email, or empty when no account uses it. Not a find method that throws: for its callers
+     * a missing account is a normal outcome. Inviting instructors to a course section, for example, sends an
+     * invitation to {@code "new.ta@abc.edu"} exactly because no account answers to it yet.
+     */
+    public Optional<PeerEvaluationUser> findUserByEmail(String email) {
+        return this.userRepository.findByEmail(email);
+    }
+
     public boolean checkEmailExists(String email) {
-        return this.userRepository.findByEmail(email).isPresent();
+        return findUserByEmail(email).isPresent();
     }
 
     public void resetPassword(Map<String, String> resetPasswordInfo) {

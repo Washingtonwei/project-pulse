@@ -6,7 +6,6 @@ import team.projectpulse.system.WeekKeys;
 import team.projectpulse.system.exception.PeerEvaluationIllegalArgumentException;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
 import team.projectpulse.student.StudentService;
 import team.projectpulse.team.Team;
 import jakarta.transaction.Transactional;
@@ -37,15 +36,13 @@ public class EvaluationService {
     private static final String WINDOW_CLOSED_MESSAGE = "The submission window for this peer evaluation has closed, so it can no longer be changed.";
 
     private final PeerEvaluationRepository evaluationRepository;
-    private final StudentRepository studentRepository;
     private final StudentService studentService;
     private final SectionService sectionService;
     private final Clock clock; // Clock bean is defined in PeerEvaluationToolApplication.java, this object is for unit testing purposes.
 
 
-    public EvaluationService(PeerEvaluationRepository evaluationRepository, StudentRepository studentRepository, StudentService studentService, SectionService sectionService, Clock clock) {
+    public EvaluationService(PeerEvaluationRepository evaluationRepository, StudentService studentService, SectionService sectionService, Clock clock) {
         this.evaluationRepository = evaluationRepository;
-        this.studentRepository = studentRepository;
         this.studentService = studentService;
         this.sectionService = sectionService;
         this.clock = clock;
@@ -226,7 +223,7 @@ public class EvaluationService {
         report.setSectionName(this.sectionService.findSectionById(sectionId).getSectionName());
 
         // Get all students in the section
-        List<Student> students = this.studentRepository.findBySectionSectionId(sectionId).stream().filter(student -> student.getTeam() != null).collect(Collectors.toList());
+        List<Student> students = this.studentService.findStudentsBySectionId(sectionId).stream().filter(student -> student.getTeam() != null).collect(Collectors.toList());
 
         // For each student, compute her average total score, collect all public comments and private comments, and compute rating averages for each criterion.
         students.forEach(student -> {

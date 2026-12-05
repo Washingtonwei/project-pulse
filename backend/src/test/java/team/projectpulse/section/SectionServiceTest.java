@@ -46,7 +46,7 @@ class SectionServiceTest {
     UserUtils userUtils;
 
     @Mock
-    team.projectpulse.user.UserRepository userRepository;
+    team.projectpulse.user.UserService userService;
 
     @Mock
     team.projectpulse.user.userinvitation.UserInvitationService userInvitationService;
@@ -291,7 +291,7 @@ class SectionServiceTest {
         // so this loop has to normalize too; comparing its own raw string against the service's answer reported a
         // successful invitation as a failure.
         given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
-        given(this.userRepository.findByEmail("new.ta@abc.edu")).willReturn(Optional.empty());
+        given(this.userService.findUserByEmail("new.ta@abc.edu")).willReturn(Optional.empty());
         given(this.userInvitationService.sendEmailInvitations(1, 1, List.of("new.ta@abc.edu"), "instructor"))
                 .willReturn(Map.of("invited", List.of("new.ta@abc.edu"), "failed", List.of(), "alreadyExists", List.of()));
 
