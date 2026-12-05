@@ -7,4 +7,18 @@
 
      Unlike the baseline, this file may grow, but every entry is a reviewed decision. -->
 <FindBugsFilter>
+  <!-- A Spring bean's constructor stores the singletons injected into it; that is how dependency
+       injection works, not a caller's mutable object kept as internal state. Constructors only, and
+       only on classes named *Controller or *Service: every concrete one in this codebase is a Spring
+       bean (OpenAiService is an interface, so it has no constructor to flag). Setters and the entity,
+       DTO and record classes stay checked, and the pattern matches the whole class name, so an inner
+       record such as ReminderService$ReminderResult stays checked too. The match goes by name, so a
+       class named this way that is not a Spring bean would be silenced too; name such a class
+       otherwise. Other beans suppress the finding at the constructor, with a reason
+       (WeeklyReminderScheduler, DataInitializer). Agreed 2026-12-04 (OI-102). -->
+  <Match>
+    <Class name="~team\.projectpulse\..*(Controller|Service)"/>
+    <Method name="&lt;init&gt;"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
 </FindBugsFilter>

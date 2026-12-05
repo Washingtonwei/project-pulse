@@ -1,6 +1,5 @@
 package team.projectpulse.ram.usecase;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
@@ -59,7 +58,6 @@ public class UseCaseService {
     private final EntityManager entityManager;
 
 
-    @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "The EntityManager is Spring's shared, transaction-scoped proxy; holding a reference to it is how it is meant to be used.")
     public UseCaseService(UseCaseRepository useCaseRepository, RequirementArtifactService requirementArtifactService, ArtifactLinkService artifactLinkService, UserUtils userUtils, UserRepository userRepository,
                           EntityManager entityManager, @Value("${ram.lock.default-lock-ttl:PT15M}") Duration defaultLockTtl) {
         this.useCaseRepository = useCaseRepository;
