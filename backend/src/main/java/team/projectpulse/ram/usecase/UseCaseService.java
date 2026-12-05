@@ -20,7 +20,7 @@ import team.projectpulse.system.exception.SectionLockRequiredException;
 import team.projectpulse.system.exception.SectionUnlockNotAllowedException;
 import team.projectpulse.system.exception.VersionRequiredException;
 import team.projectpulse.user.PeerEvaluationUser;
-import team.projectpulse.user.UserRepository;
+import team.projectpulse.user.UserService;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -54,18 +54,18 @@ public class UseCaseService {
     private final RequirementArtifactService requirementArtifactService;
     private final ArtifactLinkService artifactLinkService;
     private final UserUtils userUtils;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final EntityManager entityManager;
 
 
-    public UseCaseService(UseCaseRepository useCaseRepository, RequirementArtifactService requirementArtifactService, ArtifactLinkService artifactLinkService, UserUtils userUtils, UserRepository userRepository,
+    public UseCaseService(UseCaseRepository useCaseRepository, RequirementArtifactService requirementArtifactService, ArtifactLinkService artifactLinkService, UserUtils userUtils, UserService userService,
                           EntityManager entityManager, @Value("${ram.lock.default-lock-ttl:PT15M}") Duration defaultLockTtl) {
         this.useCaseRepository = useCaseRepository;
         this.entityManager = entityManager;
         this.requirementArtifactService = requirementArtifactService;
         this.artifactLinkService = artifactLinkService;
         this.userUtils = userUtils;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.defaultLockTtl = defaultLockTtl;
     }
 
@@ -108,12 +108,13 @@ public class UseCaseService {
     }
 
     /**
-     * Finds a UseCase by ID with only basic information (no collections loaded).
-     * Useful for listing or when you don't need the full graph.
+     * Finds a use case by id within the team, with its single-valued associations loaded (its artifact, its lock and
+     * the lock holder) and none of its collections. If the use case has no lock row yet, it gets a fresh unlocked one,
+     * so the lock and update paths, its two callers, can read and set the lock without a null check.
      *
      * @param teamId the owning team ID, used to scope the query
      * @param id the UseCase ID
-     * @return the UseCase with only artifact loaded
+     * @return the use case with its artifact and lock loaded
      * @throws ObjectNotFoundException if the UseCase is not found, or belongs to another team
      */
     public UseCase findUseCaseByIdBasic(Integer teamId, Long id) {
@@ -198,8 +199,7 @@ public class UseCaseService {
         UseCaseLock useCaseLock = findUseCaseLock(teamId, useCaseId);
         Integer currentUserId = this.userUtils.getUserId();
 
-        PeerEvaluationUser currentUser = this.userRepository.findById(currentUserId)
-                .orElseThrow(() -> new ObjectNotFoundException("user", currentUserId));
+        PeerEvaluationUser currentUser = this.userService.findUserById(currentUserId);
 
         Instant now = Instant.now();
         Instant expiresAt = now.plus(defaultLockTtl);

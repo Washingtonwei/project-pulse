@@ -654,7 +654,6 @@ All integration tests flush, clear, and read the database with native SQL, becau
 
 - **"Edit for all" (extension 6b2) is not built.** It waits for the stale-save guard of UC-ART-edit-artifact extension 10a, which needs OI-51's decision on `RequirementArtifact`. Tracked as OI-72.
 - **Renaming a saved condition's key has no screen yet.** It goes through UC-ART-edit-artifact on the condition, which waits for "Edit for all" (6b2, OI-72) with rewording; the server rule is ready.
-- **`UseCaseService.findUseCaseByIdBasic` has no callers.** It predates this slice and its Javadoc is wrong (it loads the lock too, not only the artifact). Proposed for deletion as a follow-up.
 - **Deleting a condition that is still referenced** through UC-ART-delete-artifact hits a foreign key and gives a 500, since BR-deletion-integrity is not built (OI-26). This slice doesn't change that.
 - **A typo fix leaves the old condition behind.** Since a use case can't reword a condition, fixing one means a separate copy, and the original stays unlinked in the team's requirements graph, where the picker still offers it. Accepted on 2026-11-15 until "Edit for all" (OI-72) lands.
 - **A condition reworded through the artifact route while a use case is open in the editor.** The editor's next save sends back the old wording, which is ignored, so the save succeeds and the response shows the new wording. Nothing to guard against until "Edit for all" (OI-72) lands.

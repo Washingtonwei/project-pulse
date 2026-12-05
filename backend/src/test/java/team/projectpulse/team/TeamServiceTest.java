@@ -2,11 +2,11 @@ package team.projectpulse.team;
 
 import team.projectpulse.course.Course;
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorRepository;
+import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
+import team.projectpulse.student.StudentService;
 import team.projectpulse.system.UserUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,11 +39,11 @@ class TeamServiceTest {
     @Mock
     TeamRepository teamRepository;
     @Mock
-    StudentRepository studentRepository;
+    StudentService studentService;
     @Mock
-    InstructorRepository instructorRepository;
+    InstructorService instructorService;
     @Mock
-    SectionRepository sectionRepository;
+    SectionService sectionService;
     @Mock
     UserUtils userUtils;
 
@@ -210,7 +210,7 @@ class TeamServiceTest {
         Student jerry = this.students.get(2);
         Team team1 = this.teams.get(0);
         given(this.teamRepository.findById(1)).willReturn(Optional.ofNullable(team1));
-        given(this.studentRepository.findById(3)).willReturn(Optional.ofNullable(jerry)); // Jerry
+        given(this.studentService.findStudentById(3)).willReturn(jerry); // Jerry
 
         // When
         this.teamService.assignStudentToTeam(1, 3);
@@ -228,7 +228,7 @@ class TeamServiceTest {
         Student john = this.students.get(0);
         Team team1 = this.teams.get(0);
         given(this.teamRepository.findById(1)).willReturn(Optional.of(team1));
-        given(this.studentRepository.findById(1)).willReturn(Optional.of(john)); // John
+        given(this.studentService.findStudentById(1)).willReturn(john); // John
 
         // When
         this.teamService.removeStudentFromTeam(1, 1);
@@ -244,7 +244,7 @@ class TeamServiceTest {
         Team team1 = this.teams.get(0);
         Instructor bill = this.instructors.get(1);
         given(this.teamRepository.findById(1)).willReturn(Optional.ofNullable(team1));
-        given(this.instructorRepository.findById(2)).willReturn(Optional.ofNullable(bill));
+        given(this.instructorService.findInstructorById(2)).willReturn(bill);
 
         // When
         this.teamService.assignInstructorToTeam(1, 2);
@@ -261,7 +261,7 @@ class TeamServiceTest {
         Team team1 = this.teams.get(0); // Team 1 in Section 2 with instructor1 and two students
         Instructor oldInstructor = team1.getInstructor();
         given(this.teamRepository.findById(1)).willReturn(Optional.of(team1));
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(newSection));
+        given(this.sectionService.findSectionById(1)).willReturn(newSection);
 
         // When
         this.teamService.transferTeamToAnotherSection(1, 1); // Transfer team1 to section 1
@@ -281,7 +281,7 @@ class TeamServiceTest {
         Team team1 = this.teams.get(0); // Team 1 in Section 2 with instructor1 and two students
         Instructor oldInstructor = team1.getInstructor(); // Old instructor is Bingyang Wei
         given(this.teamRepository.findById(1)).willReturn(Optional.of(team1));
-        given(this.sectionRepository.findById(3)).willReturn(Optional.of(newSection));
+        given(this.sectionService.findSectionById(3)).willReturn(newSection);
 
         // When
         this.teamService.transferTeamToAnotherSection(1, 3); // Transfer team1 to section 3
@@ -301,7 +301,7 @@ class TeamServiceTest {
         Section newSection = this.sections.get(3); // Section 4 in Course 2
         Team team1 = this.teams.get(0); // Team 1 in Section 2 (Course 1) with instructor1 and two students
         given(this.teamRepository.findById(1)).willReturn(Optional.of(team1));
-        given(this.sectionRepository.findById(4)).willReturn(Optional.of(newSection));
+        given(this.sectionService.findSectionById(4)).willReturn(newSection);
 
         // When
         Throwable throwable = catchThrowable(() ->

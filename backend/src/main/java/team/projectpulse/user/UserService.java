@@ -33,6 +33,11 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("username " + username + " is not found.")); // Otherwise, throw an exception.
     }
 
+    public PeerEvaluationUser findUserById(Integer userId) {
+        return this.userRepository.findById(userId)
+                .orElseThrow(() -> new ObjectNotFoundException("user", userId));
+    }
+
     public boolean checkEmailExists(String email) {
         return this.userRepository.findByEmail(email).isPresent();
     }

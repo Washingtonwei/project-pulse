@@ -2,7 +2,7 @@ package team.projectpulse.instructor;
 
 import org.junit.jupiter.api.AfterEach;
 import team.projectpulse.course.Course;
-import team.projectpulse.course.CourseRepository;
+import team.projectpulse.course.CourseService;
 import team.projectpulse.section.Section;
 import team.projectpulse.section.SectionRepository;
 import team.projectpulse.system.UserUtils;
@@ -45,7 +45,7 @@ class InstructorServiceTest {
     @Mock
     SectionRepository sectionRepository;
     @Mock
-    CourseRepository courseRepository;
+    CourseService courseService;
     @Mock
     UserUtils userUtils;
 
@@ -121,7 +121,7 @@ class InstructorServiceTest {
         given(this.passwordEncoder.encode(anyString())).willReturn("Encoded Password");
         given(this.instructorRepository.save(instructor)).willReturn(instructor);
         doNothing().when(this.userInvitationService).validateUserInvitation(anyString(), anyString(), any(), any(), anyString());
-        given(this.courseRepository.findById(1)).willReturn(Optional.of(this.course));
+        given(this.courseService.findCourseById(1)).willReturn(this.course);
         given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.section));
 
         // When
@@ -215,7 +215,7 @@ class InstructorServiceTest {
     void testSetDefaultCourse() {
         // Given
         given(this.userUtils.getInstructor()).willReturn(this.instructors.get(0));
-        given(this.courseRepository.findById(1)).willReturn(Optional.of(this.course));
+        given(this.courseService.findCourseById(1)).willReturn(this.course);
 
         // When
         this.instructorService.setDefaultCourse(1);

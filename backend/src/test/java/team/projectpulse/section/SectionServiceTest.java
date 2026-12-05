@@ -1,9 +1,9 @@
 package team.projectpulse.section;
 
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorRepository;
+import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.rubric.Rubric;
-import team.projectpulse.rubric.RubricRepository;
+import team.projectpulse.rubric.RubricService;
 import team.projectpulse.system.UserUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,10 +37,10 @@ class SectionServiceTest {
     SectionRepository sectionRepository;
 
     @Mock
-    RubricRepository rubricRepository;
+    RubricService rubricService;
 
     @Mock
-    InstructorRepository instructorRepository;
+    InstructorService instructorService;
 
     @Mock
     UserUtils userUtils;
@@ -175,7 +175,7 @@ class SectionServiceTest {
         // Given
         Rubric rubric = new Rubric("Peer Eval Rubric v2");
         rubric.setRubricId(2);
-        given(this.rubricRepository.findById(2)).willReturn(Optional.of(rubric));
+        given(this.rubricService.findRubricById(2)).willReturn(rubric);
         given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
         given(this.sectionRepository.save(any(Section.class))).willReturn(this.sections.get(0));
 
@@ -192,7 +192,7 @@ class SectionServiceTest {
         Instructor instructor = new Instructor("elon", "Elon", "Musk", "e.musk@abc.edu", "123456", true, "instructor");
         instructor.setId(3);
 
-        given(this.instructorRepository.findById(3)).willReturn(Optional.of(instructor));
+        given(this.instructorService.findInstructorById(3)).willReturn(instructor);
         given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
         given(this.sectionRepository.save(any(Section.class))).willReturn(this.sections.get(0));
 
@@ -207,7 +207,7 @@ class SectionServiceTest {
     @Test
     void testRemoveInstructorSuccess() {
         // Given
-        given(this.instructorRepository.findById(1)).willReturn(Optional.of(this.instructor1));
+        given(this.instructorService.findInstructorById(1)).willReturn(this.instructor1);
         given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
         given(this.sectionRepository.save(any(Section.class))).willReturn(this.sections.get(0));
 
@@ -234,7 +234,7 @@ class SectionServiceTest {
         sectionWithOneInstructor.setSectionId(3);
         sectionWithOneInstructor.addInstructor(this.instructor1);
 
-        given(this.instructorRepository.findById(this.instructor1.getId())).willReturn(Optional.of(this.instructor1));
+        given(this.instructorService.findInstructorById(this.instructor1.getId())).willReturn(this.instructor1);
         given(this.sectionRepository.findById(3)).willReturn(Optional.of(sectionWithOneInstructor));
 
         // When/Then

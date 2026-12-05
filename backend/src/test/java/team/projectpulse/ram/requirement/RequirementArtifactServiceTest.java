@@ -18,7 +18,7 @@ import team.projectpulse.ram.document.template.DocumentTemplateRegistry.Home;
 import team.projectpulse.ram.requirement.dto.ArtifactKeyHolderDto;
 import team.projectpulse.system.exception.RequirementArtifactRejectedException;
 import team.projectpulse.team.Team;
-import team.projectpulse.team.TeamRepository;
+import team.projectpulse.team.TeamService;
 
 import java.sql.SQLException;
 import java.util.Optional;
@@ -46,7 +46,7 @@ class RequirementArtifactServiceTest {
     RequirementArtifactRepository requirementArtifactRepository;
 
     @Mock
-    TeamRepository teamRepository;
+    TeamService teamService;
 
     @Mock
     DocumentRepository documentRepository;
@@ -65,7 +65,7 @@ class RequirementArtifactServiceTest {
     @BeforeEach
     void setUp() {
         this.team = new Team("Team1", "Team 1 description", "https://www.team1.com");
-        lenient().when(this.teamRepository.findById(1)).thenReturn(Optional.of(this.team));
+        lenient().when(this.teamService.findTeamById(1)).thenReturn(this.team);
         lenient().when(this.requirementArtifactRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -110,7 +110,7 @@ class RequirementArtifactServiceTest {
         assertThatThrownBy(() -> this.requirementArtifactService.createRequirementArtifact(1, glossaryTerm("GLO-1")))
                 .isInstanceOf(RequirementArtifactRejectedException.class)
                 .hasMessageStartingWith("The artifact key must be GLO- followed by");
-        verifyNoInteractions(this.teamRepository);
+        verifyNoInteractions(this.teamService);
         verify(this.requirementArtifactRepository, never()).saveAndFlush(any());
     }
 

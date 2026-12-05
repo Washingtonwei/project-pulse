@@ -5,8 +5,9 @@ import team.projectpulse.instructor.Instructor;
 import team.projectpulse.rubric.Criterion;
 import team.projectpulse.rubric.Rubric;
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
+import team.projectpulse.student.StudentService;
 import team.projectpulse.student.StudentRepository;
 import team.projectpulse.system.exception.PeerEvaluationIllegalArgumentException;
 import team.projectpulse.team.Team;
@@ -40,8 +41,11 @@ class EvaluationServiceTest {
     PeerEvaluationRepository evaluationRepository;
     @Mock
     StudentRepository studentRepository;
+
     @Mock
-    SectionRepository sectionRepository;
+    StudentService studentService;
+    @Mock
+    SectionService sectionService;
     @Mock
     Clock clock; // Mock the clock bean
 
@@ -562,7 +566,7 @@ class EvaluationServiceTest {
     @Test
     void testGenerateWeeklyPeerEvaluationReportForSection() {
         // Given
-        given(this.sectionRepository.findById(anyInt())).willReturn(Optional.of(new Section("2023-2024", LocalDate.of(2023, 8, 14), LocalDate.of(2024, 4, 29), true, DayOfWeek.MONDAY, LocalTime.of(23, 59), DayOfWeek.TUESDAY, LocalTime.of(23, 59))));
+        given(this.sectionService.findSectionById(anyInt())).willReturn(new Section("2023-2024", LocalDate.of(2023, 8, 14), LocalDate.of(2024, 4, 29), true, DayOfWeek.MONDAY, LocalTime.of(23, 59), DayOfWeek.TUESDAY, LocalTime.of(23, 59)));
         given(this.studentRepository.findBySectionSectionId(anyInt())).willReturn(this.students);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 3)).willReturn(this.johnsEvaluations);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 4)).willReturn(this.ericsW31Evaluations);
@@ -595,7 +599,7 @@ class EvaluationServiceTest {
     @Test
     void testGenerateWeeklyPeerEvaluationSummaryForStudent() {
         // Given
-        given(this.studentRepository.findById(4)).willReturn(Optional.of(this.eric));
+        given(this.studentService.findStudentById(4)).willReturn(this.eric);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 4)).willReturn(this.ericsW31Evaluations);
         // When
         PeerEvaluationAverage peerEvaluationAverage = this.evaluationService.generateWeeklyPeerEvaluationSummaryForStudent(4, "2023-W31");
@@ -615,7 +619,7 @@ class EvaluationServiceTest {
     @Test
     void testGenerateEvaluationSummariesForStudent() {
         // Given
-        given(this.studentRepository.findById(4)).willReturn(Optional.of(this.eric));
+        given(this.studentService.findStudentById(4)).willReturn(this.eric);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W31", 4)).willReturn(this.ericsW31Evaluations);
         given(this.evaluationRepository.findByWeekAndEvaluateeId("2023-W32", 4)).willReturn(this.ericsW32Evaluations);
 

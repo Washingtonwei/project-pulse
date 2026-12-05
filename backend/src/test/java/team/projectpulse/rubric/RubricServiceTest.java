@@ -30,7 +30,7 @@ class RubricServiceTest {
     RubricRepository rubricRepository;
 
     @Mock
-    CriterionRepository criterionRepository;
+    CriterionService criterionService;
 
     @Mock
     UserUtils userUtils;
@@ -135,7 +135,7 @@ class RubricServiceTest {
         criterion7.setCriterionId(7);
 
         given(this.rubricRepository.findById(1)).willReturn(Optional.of(this.rubric));
-        given(this.criterionRepository.findById(7)).willReturn(Optional.of(criterion7));
+        given(this.criterionService.findCriterionById(7)).willReturn(criterion7);
 
         // When
         this.rubricService.addCriterionToRubric(1, 7);
@@ -148,7 +148,7 @@ class RubricServiceTest {
     void testRemoveCriterionFromRubric() {
         // Given
         given(this.rubricRepository.findById(1)).willReturn(Optional.of(this.rubric));
-        given(this.criterionRepository.findById(1)).willReturn(Optional.of(this.criterion1));
+        given(this.criterionService.findCriterionById(1)).willReturn(this.criterion1);
 
         // When
         this.rubricService.removeCriterionFromRubric(1, 1);

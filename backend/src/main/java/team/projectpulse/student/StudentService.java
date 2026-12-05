@@ -1,7 +1,7 @@
 package team.projectpulse.student;
 
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.system.UserUtils;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.user.userinvitation.UserInvitationService;
@@ -23,15 +23,15 @@ import java.util.Map;
 public class StudentService {
 
     private final StudentRepository studentRepository;
-    private final SectionRepository sectionRepository;
+    private final SectionService sectionService;
     private final UserInvitationService userInvitationService;
     private final PasswordEncoder passwordEncoder;
     private final UserUtils userUtils;
 
 
-    public StudentService(StudentRepository studentRepository, SectionRepository sectionRepository, UserInvitationService userInvitationService, PasswordEncoder passwordEncoder, UserUtils userUtils) {
+    public StudentService(StudentRepository studentRepository, SectionService sectionService, UserInvitationService userInvitationService, PasswordEncoder passwordEncoder, UserUtils userUtils) {
         this.studentRepository = studentRepository;
-        this.sectionRepository = sectionRepository;
+        this.sectionService = sectionService;
         this.userInvitationService = userInvitationService;
         this.passwordEncoder = passwordEncoder;
         this.userUtils = userUtils;
@@ -90,8 +90,7 @@ public class StudentService {
         }
 
         // Add the student to the section
-        Section section = this.sectionRepository.findById(sectionId)
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section section = this.sectionService.findSectionById(sectionId);
         section.addStudent(newStudent);
 
         newStudent.setEnabled(true);

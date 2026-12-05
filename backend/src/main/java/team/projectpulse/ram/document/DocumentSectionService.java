@@ -8,7 +8,7 @@ import team.projectpulse.system.UserUtils;
 import team.projectpulse.system.VersionCheck;
 import team.projectpulse.system.exception.*;
 import team.projectpulse.user.PeerEvaluationUser;
-import team.projectpulse.user.UserRepository;
+import team.projectpulse.user.UserService;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -20,14 +20,14 @@ public class DocumentSectionService {
     private final Duration defaultLockTtl;
     private final DocumentSectionRepository documentSectionRepository;
     private final UserUtils userUtils;
-    private final UserRepository userRepository;
+    private final UserService userService;
 
 
-    public DocumentSectionService(DocumentSectionRepository documentSectionRepository, UserUtils userUtils, UserRepository userRepository,
+    public DocumentSectionService(DocumentSectionRepository documentSectionRepository, UserUtils userUtils, UserService userService,
                                   @Value("${ram.lock.default-lock-ttl:PT15M}") Duration defaultLockTtl) {
         this.documentSectionRepository = documentSectionRepository;
         this.userUtils = userUtils;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.defaultLockTtl = defaultLockTtl;
     }
 
@@ -68,8 +68,7 @@ public class DocumentSectionService {
 
         Integer currentUserId = this.userUtils.getUserId();
 
-        PeerEvaluationUser currentUser = this.userRepository.findById(currentUserId)
-                .orElseThrow(() -> new ObjectNotFoundException("user", currentUserId));
+        PeerEvaluationUser currentUser = this.userService.findUserById(currentUserId);
 
         Instant now = Instant.now();
         Instant expiresAt = now.plus(defaultLockTtl);
