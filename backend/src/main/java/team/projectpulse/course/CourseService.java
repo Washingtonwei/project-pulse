@@ -48,21 +48,19 @@ public class CourseService {
     }
 
     public Course findCourseById(Integer courseId) {
-        return this.courseRepository.findById(courseId).orElse(null);
+        return this.courseRepository.findById(courseId)
+                .orElseThrow(() -> new ObjectNotFoundException("course", courseId));
     }
 
     public Course updateCourse(Integer courseId, Course update) {
-        return this.courseRepository.findById(courseId)
-                .map(oldCourse -> {
-                    oldCourse.setCourseName(update.getCourseName());
-                    oldCourse.setCourseDescription(update.getCourseDescription());
-                    return this.courseRepository.save(oldCourse);
-                }).orElseThrow(() -> new ObjectNotFoundException("course", courseId));
+        Course oldCourse = findCourseById(courseId);
+        oldCourse.setCourseName(update.getCourseName());
+        oldCourse.setCourseDescription(update.getCourseDescription());
+        return this.courseRepository.save(oldCourse);
     }
 
     public void deleteCourse(Integer courseId) {
-        this.courseRepository.findById(courseId)
-                .orElseThrow(() -> new ObjectNotFoundException("criterion", courseId));
+        findCourseById(courseId);
         this.courseRepository.deleteById(courseId);
     }
 

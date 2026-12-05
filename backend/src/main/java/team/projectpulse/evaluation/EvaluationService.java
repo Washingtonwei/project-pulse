@@ -75,18 +75,20 @@ public class EvaluationService {
         return this.evaluationRepository.save(newPeerEvaluation);
     }
 
-    public PeerEvaluation updatePeerEvaluation(Integer evaluationId, PeerEvaluation update) {
+    private PeerEvaluation findPeerEvaluationById(Integer evaluationId) {
         return this.evaluationRepository.findById(evaluationId)
-                .map(oldEvaluation -> {
-                    // The week is read off the stored evaluation rather than off the update, because the caller
-                    // writes the payload and could otherwise name an open week to reopen a closed evaluation.
-                    requireOpenSubmissionWindow(oldEvaluation.getEvaluator().getSection(), oldEvaluation.getWeek(), WINDOW_CLOSED_MESSAGE);
-                    rescore(oldEvaluation, update.getRatings());
-                    oldEvaluation.setPublicComment(update.getPublicComment());
-                    oldEvaluation.setPrivateComment(update.getPrivateComment());
-                    return this.evaluationRepository.save(oldEvaluation);
-                })
                 .orElseThrow(() -> new ObjectNotFoundException("evaluation", evaluationId));
+    }
+
+    public PeerEvaluation updatePeerEvaluation(Integer evaluationId, PeerEvaluation update) {
+        PeerEvaluation oldEvaluation = findPeerEvaluationById(evaluationId);
+        // The week is read off the stored evaluation rather than off the update, because the caller
+        // writes the payload and could otherwise name an open week to reopen a closed evaluation.
+        requireOpenSubmissionWindow(oldEvaluation.getEvaluator().getSection(), oldEvaluation.getWeek(), WINDOW_CLOSED_MESSAGE);
+        rescore(oldEvaluation, update.getRatings());
+        oldEvaluation.setPublicComment(update.getPublicComment());
+        oldEvaluation.setPrivateComment(update.getPrivateComment());
+        return this.evaluationRepository.save(oldEvaluation);
     }
 
     /**
@@ -254,7 +256,7 @@ public class EvaluationService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         // If the user is a student, do not include private comments in the summaries
-        if (authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_student"))) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_student".equals(a.getAuthority()))) {
             peerEvaluationAverages.forEach(peerEvaluationAverage -> peerEvaluationAverage.setPrivateComments(null));
         }
 

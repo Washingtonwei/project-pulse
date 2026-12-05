@@ -16,7 +16,6 @@
   <Match><Class name="team.projectpulse.course.Course"/><Method name="getSections" signature="()Ljava/util/List;"/><Field name="sections"/><Bug pattern="EI_EXPOSE_REP"/></Match>
   <Match><Class name="team.projectpulse.course.Course"/><Method name="setCourseAdmin" signature="(Lteam/projectpulse/instructor/Instructor;)V"/><Field name="courseAdmin"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
   <Match><Class name="team.projectpulse.evaluation.EvaluationService"/><Method name="generateEvaluationSummariesForStudent" signature="(Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-  <Match><Class name="team.projectpulse.evaluation.EvaluationService"/><Method name="lambda$generateEvaluationSummariesForStudent$12" signature="(Lorg/springframework/security/core/GrantedAuthority;)Z"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.evaluation.PeerEvaluation"/><Method name="getEvaluatee" signature="()Lteam/projectpulse/student/Student;"/><Field name="evaluatee"/><Bug pattern="EI_EXPOSE_REP"/></Match>
   <Match><Class name="team.projectpulse.evaluation.PeerEvaluation"/><Method name="getEvaluator" signature="()Lteam/projectpulse/student/Student;"/><Field name="evaluator"/><Bug pattern="EI_EXPOSE_REP"/></Match>
   <Match><Class name="team.projectpulse.evaluation.PeerEvaluation"/><Method name="getRatings" signature="()Ljava/util/List;"/><Field name="ratings"/><Bug pattern="EI_EXPOSE_REP"/></Match>
@@ -53,7 +52,6 @@
   <Match><Class name="team.projectpulse.instructor.Instructor"/><Method name="setDefaultSection" signature="(Lteam/projectpulse/section/Section;)V"/><Field name="defaultSection"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
   <Match><Class name="team.projectpulse.instructor.Instructor"/><Method name="setSections" signature="(Ljava/util/Set;)V"/><Field name="sections"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
   <Match><Class name="team.projectpulse.instructor.Instructor"/><Method name="setTeams" signature="(Ljava/util/List;)V"/><Field name="teams"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
-  <Match><Class name="team.projectpulse.instructor.InstructorService"/><Method name="lambda$updateInstructor$4" signature="(Lorg/springframework/security/core/GrantedAuthority;)Z"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.instructor.InstructorService"/><Method name="updateInstructor" signature="(Ljava/lang/Integer;Lteam/projectpulse/instructor/Instructor;)Lteam/projectpulse/instructor/Instructor;"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.notification.ReminderService$ReminderResult"/><Method name="failed" signature="()Ljava/util/List;"/><Field name="failed"/><Bug pattern="EI_EXPOSE_REP"/></Match>
   <Match><Class name="team.projectpulse.notification.ReminderService$ReminderResult"/><Method name="&lt;init&gt;" signature="(ILjava/util/List;)V"/><Field name="failed"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
@@ -184,7 +182,6 @@
   <Match><Class name="team.projectpulse.student.Student"/><Method name="getTeam" signature="()Lteam/projectpulse/team/Team;"/><Field name="team"/><Bug pattern="EI_EXPOSE_REP"/></Match>
   <Match><Class name="team.projectpulse.student.Student"/><Method name="setSection" signature="(Lteam/projectpulse/section/Section;)V"/><Field name="section"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
   <Match><Class name="team.projectpulse.student.Student"/><Method name="setTeam" signature="(Lteam/projectpulse/team/Team;)V"/><Field name="team"/><Bug pattern="EI_EXPOSE_REP2"/></Match>
-  <Match><Class name="team.projectpulse.student.StudentService"/><Method name="lambda$updateStudent$3" signature="(Lorg/springframework/security/core/GrantedAuthority;)Z"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.student.StudentService"/><Method name="updateStudent" signature="(Ljava/lang/Integer;Lteam/projectpulse/student/Student;)Lteam/projectpulse/student/Student;"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.system.UserUtils"/><Method name="getUserCourseId" signature="()Ljava/lang/Integer;"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
   <Match><Class name="team.projectpulse.system.UserUtils"/><Method name="getUserSectionId" signature="()Ljava/lang/Integer;"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>

@@ -2,6 +2,7 @@ package team.projectpulse.course;
 
 import team.projectpulse.instructor.Instructor;
 import team.projectpulse.system.UserUtils;
+import team.projectpulse.system.exception.ObjectNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
@@ -90,6 +92,17 @@ class CourseServiceTest {
     }
 
     @Test
+    void findCourseByIdNotFound() {
+        // Given
+        given(this.courseRepository.findById(99)).willReturn(Optional.empty());
+
+        // When, then
+        assertThatThrownBy(() -> this.courseService.findCourseById(99))
+                .isInstanceOf(ObjectNotFoundException.class)
+                .hasMessage("Could not find course with Id 99 :(");
+    }
+
+    @Test
     void updateCourse() {
         // Given
         Course update = new Course("COSC 40993 Senior Design (updated)", "Senior design project course for Computer Science, Computer Information Technology, and Data Science majors (updated)");
@@ -115,6 +128,18 @@ class CourseServiceTest {
 
         // Then
         verify(this.courseRepository, times(1)).deleteById(1);
+    }
+
+    @Test
+    void deleteCourseNotFound() {
+        // Given
+        given(this.courseRepository.findById(99)).willReturn(Optional.empty());
+
+        // When, then
+        assertThatThrownBy(() -> this.courseService.deleteCourse(99))
+                .isInstanceOf(ObjectNotFoundException.class)
+                .hasMessage("Could not find course with Id 99 :(");
+        verify(this.courseRepository, never()).deleteById(any());
     }
 
 }

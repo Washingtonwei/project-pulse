@@ -63,25 +63,20 @@ public class TeamService {
     }
 
     public Team updateTeam(Integer teamId, Team update) {
-        return this.teamRepository.findById(teamId)
-                .map(oldTeam -> {
-                    oldTeam.setTeamName(update.getTeamName());
-                    oldTeam.setDescription(update.getDescription());
-                    oldTeam.setTeamWebsiteUrl(update.getTeamWebsiteUrl());
-                    return this.teamRepository.save(oldTeam);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team oldTeam = findTeamById(teamId);
+        oldTeam.setTeamName(update.getTeamName());
+        oldTeam.setDescription(update.getDescription());
+        oldTeam.setTeamWebsiteUrl(update.getTeamWebsiteUrl());
+        return this.teamRepository.save(oldTeam);
     }
 
     public void deleteTeam(Integer teamId) {
-        this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        findTeamById(teamId);
         this.teamRepository.deleteById(teamId);
     }
 
     public void assignStudentToTeam(Integer teamId, Integer studentId) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = findTeamById(teamId);
 
         Student student = this.studentRepository.findById(studentId)
                 .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
@@ -99,8 +94,7 @@ public class TeamService {
     }
 
     public void removeStudentFromTeam(Integer teamId, Integer studentId) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = findTeamById(teamId);
 
         Student student = this.studentRepository.findById(studentId)
                 .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
@@ -112,8 +106,7 @@ public class TeamService {
     }
 
     public void assignInstructorToTeam(Integer teamId, Integer instructorId) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = findTeamById(teamId);
 
         Instructor instructor = this.instructorRepository.findById(instructorId)
                 .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
@@ -130,8 +123,7 @@ public class TeamService {
 
     public TransferTeamResponse transferTeamToAnotherSection(Integer teamId, Integer newSectionId) {
         // Find the team
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = findTeamById(teamId);
 
         // Find the current section
         Section oldSection = team.getSection();

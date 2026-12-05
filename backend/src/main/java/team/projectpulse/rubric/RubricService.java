@@ -50,23 +50,18 @@ public class RubricService {
     }
 
     public Rubric updateRubric(Integer rubricId, Rubric update) {
-        return this.rubricRepository.findById(rubricId)
-                .map(oldRubric -> {
-                    oldRubric.setRubricName(update.getRubricName());
-                    return this.rubricRepository.save(oldRubric);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
+        Rubric oldRubric = findRubricById(rubricId);
+        oldRubric.setRubricName(update.getRubricName());
+        return this.rubricRepository.save(oldRubric);
     }
 
     public void deleteRubric(Integer rubricId) {
-        this.rubricRepository.findById(rubricId)
-                .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
+        findRubricById(rubricId);
         this.rubricRepository.deleteById(rubricId);
     }
 
     public void addCriterionToRubric(Integer rubricId, Integer criterionId) {
-        Rubric rubric = this.rubricRepository.findById(rubricId)
-                .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
+        Rubric rubric = findRubricById(rubricId);
         Criterion criterion = this.criterionRepository.findById(criterionId)
                 .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
 
@@ -77,8 +72,7 @@ public class RubricService {
     }
 
     public void removeCriterionFromRubric(Integer rubricId, Integer criterionId) {
-        Rubric rubric = this.rubricRepository.findById(rubricId)
-                .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
+        Rubric rubric = findRubricById(rubricId);
         Criterion criterion = this.criterionRepository.findById(criterionId)
                 .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
 

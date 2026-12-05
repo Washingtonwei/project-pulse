@@ -105,10 +105,9 @@ public class StudentService {
     }
 
     public Student updateStudent(Integer studentId, Student update) {
-        Student oldStudent = this.studentRepository.findById(studentId)
-                .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        Student oldStudent = findStudentById(studentId);
 
-        // If the user is not an admin, then the user can only update her username, first rubricName, last rubricName, and email
+        // Any caller the route rule lets through may update the username, first name, last name, and email
         oldStudent.setUsername(update.getUsername());
         oldStudent.setFirstName(update.getFirstName());
         oldStudent.setLastName(update.getLastName());
@@ -116,8 +115,8 @@ public class StudentService {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-        // If the user is an admin, then the user can update all the fields
-        if (authentication.getAuthorities().stream().anyMatch(grantedAuthority -> grantedAuthority.getAuthority().equals("ROLE_instructor"))) {
+        // Only an instructor may also change whether the account is enabled (BR-student-lifecycle: a course admin or an instructor assigned to the student's course section)
+        if (authentication.getAuthorities().stream().anyMatch(grantedAuthority -> "ROLE_instructor".equals(grantedAuthority.getAuthority()))) {
             oldStudent.setEnabled(update.isEnabled());
 //            oldStudent.setRoles(update.getRoles());
         }
@@ -126,8 +125,7 @@ public class StudentService {
     }
 
     public void deleteStudent(Integer studentId) {
-        this.studentRepository.findById(studentId)
-                .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        findStudentById(studentId);
         this.studentRepository.deleteById(studentId);
     }
 

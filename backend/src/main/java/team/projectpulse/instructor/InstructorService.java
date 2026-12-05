@@ -101,8 +101,7 @@ public class InstructorService {
     }
 
     public Instructor updateInstructor(Integer instructorId, Instructor update) {
-        Instructor oldInstructor = this.instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
+        Instructor oldInstructor = findInstructorById(instructorId);
 
         // If the instructor is not an admin, then the instructor can only update her username, first name, last name, and email
         oldInstructor.setUsername(update.getUsername());
@@ -113,7 +112,7 @@ public class InstructorService {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
         // If the instructor is also an admin, then the instructor can update all the fields
-        if (authentication.getAuthorities().stream().anyMatch(grantedAuthority -> grantedAuthority.getAuthority().equals("ROLE_admin"))) {
+        if (authentication.getAuthorities().stream().anyMatch(grantedAuthority -> "ROLE_admin".equals(grantedAuthority.getAuthority()))) {
             oldInstructor.setEnabled(update.isEnabled());
             oldInstructor.setRoles(update.getRoles());
         }
@@ -122,8 +121,7 @@ public class InstructorService {
     }
 
     public void deleteInstructor(Integer instructorId) {
-        this.instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
+        findInstructorById(instructorId);
         this.instructorRepository.deleteById(instructorId);
     }
 

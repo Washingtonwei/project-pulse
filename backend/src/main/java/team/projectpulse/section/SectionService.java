@@ -88,85 +88,67 @@ public class SectionService {
     }
 
     public Section updateSection(Integer sectionId, Section update) {
-        return this.sectionRepository.findById(sectionId)
-                .map(oldSection -> {
-                    oldSection.setSectionName(update.getSectionName());
-                    oldSection.setStartDate(update.getStartDate());
-                    oldSection.setEndDate(update.getEndDate());
-                    oldSection.setActive(update.isActive());
-                    oldSection.setWarWeeklyDueDay(update.getWarWeeklyDueDay());
-                    oldSection.setWarDueTime(update.getWarDueTime());
-                    oldSection.setPeerEvaluationWeeklyDueDay(update.getPeerEvaluationWeeklyDueDay());
-                    oldSection.setPeerEvaluationDueTime(update.getPeerEvaluationDueTime());
-                    return this.sectionRepository.save(oldSection);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section oldSection = findSectionById(sectionId);
+        oldSection.setSectionName(update.getSectionName());
+        oldSection.setStartDate(update.getStartDate());
+        oldSection.setEndDate(update.getEndDate());
+        oldSection.setActive(update.isActive());
+        oldSection.setWarWeeklyDueDay(update.getWarWeeklyDueDay());
+        oldSection.setWarDueTime(update.getWarDueTime());
+        oldSection.setPeerEvaluationWeeklyDueDay(update.getPeerEvaluationWeeklyDueDay());
+        oldSection.setPeerEvaluationDueTime(update.getPeerEvaluationDueTime());
+        return this.sectionRepository.save(oldSection);
     }
 
     public void deleteSection(Integer sectionId) {
-        this.sectionRepository.findById(sectionId)
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        findSectionById(sectionId);
         this.sectionRepository.deleteById(sectionId);
     }
 
     public void setUpActiveWeeks(Integer sectionId, List<String> activeWeeks) {
-        this.sectionRepository.findById(sectionId)
-                .map(oldSection -> {
-                    oldSection.setActiveWeeks(activeWeeks);
-                    return this.sectionRepository.save(oldSection);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section oldSection = findSectionById(sectionId);
+        oldSection.setActiveWeeks(activeWeeks);
+        this.sectionRepository.save(oldSection);
     }
 
     public void assignRubric(Integer sectionId, Integer rubricId) {
         Rubric rubric = this.rubricRepository.findById(rubricId)
                 .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
-        this.sectionRepository.findById(sectionId)
-                .map(oldSection -> {
-                    oldSection.setRubric(rubric);
-                    return this.sectionRepository.save(oldSection);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section oldSection = findSectionById(sectionId);
+        oldSection.setRubric(rubric);
+        this.sectionRepository.save(oldSection);
     }
 
     public void assignInstructor(Integer sectionId, Integer instructorId) {
         Instructor instructor = this.instructorRepository.findById(instructorId)
                 .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
-        this.sectionRepository.findById(sectionId)
-                .map(oldSection -> {
-                    oldSection.addInstructor(instructor); // No need to check if the instructor is already in the section since it is a set
-                    return this.sectionRepository.save(oldSection);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section oldSection = findSectionById(sectionId);
+        oldSection.addInstructor(instructor); // No need to check if the instructor is already in the section since it is a set
+        this.sectionRepository.save(oldSection);
     }
 
     public List<Instructor> getInstructors(Integer sectionId) {
-        Section section = this.sectionRepository.findById(sectionId)
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section section = findSectionById(sectionId);
         return List.copyOf(section.getInstructors());
     }
 
     public void removeInstructor(Integer sectionId, Integer instructorId) {
         Instructor instructor = this.instructorRepository.findById(instructorId)
                 .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
-        this.sectionRepository.findById(sectionId)
-                .map(oldSection -> {
-                    // Check if the instructor is in the section
-                    if (oldSection.getInstructors().contains(instructor)) {
-                        // Prevent removal if this is the last instructor
-                        if (oldSection.getInstructors().size() <= 1) {
-                            throw new IllegalStateException("Cannot remove the last instructor from the section");
-                        }
-                        oldSection.removeInstructor(instructor);
-                    }
-                    return this.sectionRepository.save(oldSection);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section oldSection = findSectionById(sectionId);
+        // Check if the instructor is in the section
+        if (oldSection.getInstructors().contains(instructor)) {
+            // Prevent removal if this is the last instructor
+            if (oldSection.getInstructors().size() <= 1) {
+                throw new IllegalStateException("Cannot remove the last instructor from the section");
+            }
+            oldSection.removeInstructor(instructor);
+        }
+        this.sectionRepository.save(oldSection);
     }
 
     public Map<String, Object> inviteOrAddInstructors(Integer courseId, Integer sectionId, List<String> emails) {
-        Section section = this.sectionRepository.findById(sectionId)
-                .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
+        Section section = findSectionById(sectionId);
         Course course = section.getCourse();
 
         List<String> addedEmails = new ArrayList<>(); // Emails of instructors added directly, no need to send invitation
