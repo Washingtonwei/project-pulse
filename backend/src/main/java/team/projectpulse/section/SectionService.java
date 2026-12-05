@@ -1,8 +1,6 @@
 package team.projectpulse.section;
 
-import team.projectpulse.course.Course;
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.rubric.Rubric;
 import team.projectpulse.rubric.RubricService;
 import team.projectpulse.system.UserUtils;
@@ -13,14 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import team.projectpulse.user.PeerEvaluationUser;
-import team.projectpulse.user.UserService;
-import team.projectpulse.user.userinvitation.UserInvitationService;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -29,19 +21,13 @@ public class SectionService {
 
     private final SectionRepository sectionRepository;
     private final RubricService rubricService;
-    private final InstructorService instructorService;
     private final UserUtils userUtils;
-    private final UserService userService;
-    private final UserInvitationService userInvitationService;
 
 
-    public SectionService(SectionRepository sectionRepository, RubricService rubricService, InstructorService instructorService, UserUtils userUtils, UserService userService, UserInvitationService userInvitationService) {
+    public SectionService(SectionRepository sectionRepository, RubricService rubricService, UserUtils userUtils) {
         this.sectionRepository = sectionRepository;
         this.rubricService = rubricService;
-        this.instructorService = instructorService;
         this.userUtils = userUtils;
-        this.userService = userService;
-        this.userInvitationService = userInvitationService;
     }
 
     public Page<Section> findByCriteria(Map<String, String> searchCriteria, Pageable pageable) {
@@ -118,92 +104,9 @@ public class SectionService {
         this.sectionRepository.save(oldSection);
     }
 
-    public void assignInstructor(Integer sectionId, Integer instructorId) {
-        Instructor instructor = this.instructorService.findInstructorById(instructorId);
-        Section oldSection = findSectionById(sectionId);
-        oldSection.addInstructor(instructor); // No need to check if the instructor is already in the section since it is a set
-        this.sectionRepository.save(oldSection);
-    }
-
     public List<Instructor> getInstructors(Integer sectionId) {
         Section section = findSectionById(sectionId);
         return List.copyOf(section.getInstructors());
-    }
-
-    public void removeInstructor(Integer sectionId, Integer instructorId) {
-        Instructor instructor = this.instructorService.findInstructorById(instructorId);
-        Section oldSection = findSectionById(sectionId);
-        // Check if the instructor is in the section
-        if (oldSection.getInstructors().contains(instructor)) {
-            // Prevent removal if this is the last instructor
-            if (oldSection.getInstructors().size() <= 1) {
-                throw new IllegalStateException("Cannot remove the last instructor from the section");
-            }
-            oldSection.removeInstructor(instructor);
-        }
-        this.sectionRepository.save(oldSection);
-    }
-
-    public Map<String, Object> inviteOrAddInstructors(Integer courseId, Integer sectionId, List<String> emails) {
-        Section section = findSectionById(sectionId);
-        Course course = section.getCourse();
-
-        List<String> addedEmails = new ArrayList<>(); // Emails of instructors added directly, no need to send invitation
-        List<String> invitedEmails = new ArrayList<>(); // Emails of instructors invited, need to send invitation email
-        List<String> alreadyExistsEmails = new ArrayList<>(); // Emails of instructors already in the section, no need to add or invite
-        List<String> failedEmails = new ArrayList<>(); // Emails that are invited but whose invitation email could not be delivered
-
-        for (String rawEmail : emails) {
-            // Normalized exactly as the invitation path normalizes, so the account lookup here, the invitation
-            // written there, and the buckets reported back all speak about the same string. Without this the
-            // comparison below misses: the service answers with the normalized address while this loop still
-            // holds what the course admin typed, and a successful invitation is reported as a failure.
-            String email = rawEmail.strip().toLowerCase(Locale.ROOT);
-
-            // Check if user with this email already exists
-            PeerEvaluationUser existingUser = this.userService.findUserByEmail(email).orElse(null);
-
-            if (existingUser != null) {
-                // User exists - check if they're an instructor
-                if (existingUser instanceof Instructor) {
-                    Instructor instructor = (Instructor) existingUser;
-                    // Check if already assigned to this section
-                    if (section.getInstructors().contains(instructor)) {
-                        alreadyExistsEmails.add(email);
-                    } else {
-                        // Add instructor to section
-                        section.addInstructor(instructor);
-                        // Also ensure instructor is assigned to the course
-                        course.addInstructor(instructor);
-                        addedEmails.add(email);
-                    }
-                } else {
-                    // User exists but is not an instructor - cannot add
-                    throw new IllegalArgumentException("User with email " + email + " exists but is not an instructor");
-                }
-            } else {
-                // User doesn't exist - send invitation. An address whose email could not be delivered is reported
-                // separately rather than counted as invited, so the course admin knows to retry it.
-                // Branch on what the callee says it invited. An empty "failed" is not the same statement: the
-                // service also skips an address that already has an account, and reporting that as invited would
-                // tell the course admin an email went out when none did.
-                Map<String, List<String>> invitationResult = this.userInvitationService.sendEmailInvitations(courseId, sectionId, List.of(email), "instructor");
-                if (invitationResult.get("invited").contains(email)) {
-                    invitedEmails.add(email);
-                } else {
-                    failedEmails.add(email);
-                }
-            }
-        }
-
-        this.sectionRepository.save(section);
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("added", addedEmails);
-        result.put("invited", invitedEmails);
-        result.put("alreadyExists", alreadyExistsEmails);
-        result.put("failed", failedEmails);
-        return result;
     }
 
 }
