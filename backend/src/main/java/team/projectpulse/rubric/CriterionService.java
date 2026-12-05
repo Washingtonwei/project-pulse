@@ -52,19 +52,15 @@ public class CriterionService {
     }
 
     public Criterion updateCriterion(Integer criterionId, Criterion update) {
-        return this.criterionRepository.findById(criterionId)
-                .map(oldCriterion -> {
-                    oldCriterion.setCriterion(update.getCriterion());
-                    oldCriterion.setDescription(update.getDescription());
-                    oldCriterion.setMaxScore(update.getMaxScore());
-                    return this.criterionRepository.save(oldCriterion);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
+        Criterion oldCriterion = findCriterionById(criterionId);
+        oldCriterion.setCriterion(update.getCriterion());
+        oldCriterion.setDescription(update.getDescription());
+        oldCriterion.setMaxScore(update.getMaxScore());
+        return this.criterionRepository.save(oldCriterion);
     }
 
     public void deleteCriterion(Integer criterionId) {
-        this.criterionRepository.findById(criterionId)
-                .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
+        findCriterionById(criterionId);
         this.criterionRepository.deleteById(criterionId);
     }
 

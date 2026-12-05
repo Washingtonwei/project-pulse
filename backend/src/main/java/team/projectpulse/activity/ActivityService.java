@@ -97,33 +97,26 @@ public class ActivityService {
 
     // We are not updating the comments field here.
     public Activity updateActivity(Integer activityId, Activity update) {
-        return this.activityRepository.findById(activityId)
-                .map(oldActivity -> {
-                    oldActivity.setCategory(update.getCategory());
-                    oldActivity.setActivity(update.getActivity());
-                    oldActivity.setDescription(update.getDescription());
-                    oldActivity.setPlannedHours(update.getPlannedHours());
-                    oldActivity.setActualHours(update.getActualHours());
-                    oldActivity.setStatus(update.getStatus());
-                    return this.activityRepository.save(oldActivity);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("activity", activityId));
+        Activity oldActivity = findActivityById(activityId);
+        oldActivity.setCategory(update.getCategory());
+        oldActivity.setActivity(update.getActivity());
+        oldActivity.setDescription(update.getDescription());
+        oldActivity.setPlannedHours(update.getPlannedHours());
+        oldActivity.setActualHours(update.getActualHours());
+        oldActivity.setStatus(update.getStatus());
+        return this.activityRepository.save(oldActivity);
     }
 
     public void deleteActivity(Integer activityId) {
-        this.activityRepository.findById(activityId)
-                .orElseThrow(() -> new ObjectNotFoundException("activity", activityId));
+        findActivityById(activityId);
         this.activityRepository.deleteById(activityId);
     }
 
     public Activity addActivityComment(Integer activityId, String comment) {
-        return this.activityRepository.findById(activityId)
-                .map(oldActivity -> {
-                    oldActivity.addComment(comment);
-                    // We are not updating the updatedAt field here.
-                    return this.activityRepository.save(oldActivity);
-                })
-                .orElseThrow(() -> new ObjectNotFoundException("activity", activityId));
+        Activity oldActivity = findActivityById(activityId);
+        oldActivity.addComment(comment);
+        // We are not updating the updatedAt field here.
+        return this.activityRepository.save(oldActivity);
     }
 
 }
