@@ -83,6 +83,7 @@ The note below is **not** the catalog. It records scope context only: a few Proj
 **Existing Project Pulse capabilities** (used but not yet specified as use cases):
 - The course admin creates a course (course sections are created in the Course Section area below)
 - The course admin transfers teams or students between course sections
+- The course admin assigns instructors to, and removes them from, a course section (a course section keeps at least one instructor; removing an instructor also takes them off that course section's teams and clears it as their default course section)
 - The course admin selects built-in templates for a team (hardcoded for the MVP; document creation is specified as UC-TPL-provision-documents)
 
 **Deferred or on hold** (not yet specified as use cases):
