@@ -150,10 +150,12 @@ public class Section {
      * Every path that staffs a course section comes through here (registration, assigning an instructor, and
      * inviting or adding instructors), so a rule about adding (a maximum number of instructors, say) belongs in
      * this method, as the last-instructor rule belongs in {@link #removeInstructor}. Adding an instructor who is
-     * already here changes nothing, because both ends are sets: Bill on course section 2, added again, stays one
-     * entry in each.
+     * already here changes nothing and is answered first, before any adding rule: Bill on course section 2, added
+     * again, stays one entry in each set, and a future maximum would never refuse him for being there already.
+     * Only this class changes {@code Instructor.sections}, so the two ends never disagree.
      */
     public void addInstructor(Instructor instructor) {
+        if (this.instructors.contains(instructor)) return;
         this.instructors.add(instructor);
         instructor.getSections().add(this);
     }
@@ -164,8 +166,9 @@ public class Section {
      * A course section keeps at least one instructor. Course section 2 has Bingyang and Bill: removing Bill takes
      * him off any of course section 2's teams he supervises (leaving those teams with no instructor, OI-105) and
      * clears course section 2 as his default course section; removing Bingyang next throws, because he is the last.
-     * Removing an instructor who is not here changes nothing and throws nothing, even on a course section with one
-     * instructor. His teams in other course sections are never touched.
+     * Removing an instructor who is not here changes nothing and is answered first, before the last-instructor
+     * rule, so it throws nothing even on a course section with one instructor. His teams in other course sections
+     * are never touched.
      *
      * @throws IllegalStateException if the instructor is the course section's last instructor
      */
