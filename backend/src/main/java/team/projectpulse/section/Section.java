@@ -144,12 +144,40 @@ public class Section {
         student.setSection(this);
     }
 
+    /**
+     * Adds an instructor to this course section, setting both ends of the association.
+     * <p>
+     * Every path that staffs a course section comes through here (registration, assigning an instructor, and
+     * inviting or adding instructors), so a rule about adding (a maximum number of instructors, say) belongs in
+     * this method, as the last-instructor rule belongs in {@link #removeInstructor}. Adding an instructor who is
+     * already here changes nothing and is answered first, before any adding rule: Bill on course section 2, added
+     * again, stays one entry in each set, and a future maximum would never refuse him for being there already.
+     * Only this class changes {@code Instructor.sections}, so the two ends never disagree.
+     */
     public void addInstructor(Instructor instructor) {
+        if (this.instructors.contains(instructor)) return;
         this.instructors.add(instructor);
         instructor.getSections().add(this);
     }
 
+    /**
+     * Removes an instructor from this course section, and with it from this course section's teams.
+     * <p>
+     * A course section keeps at least one instructor. Course section 2 has Bingyang and Bill: removing Bill takes
+     * him off any of course section 2's teams he supervises (leaving those teams with no instructor, OI-105) and
+     * clears course section 2 as his default course section; removing Bingyang next throws, because he is the last.
+     * Removing an instructor who is not here changes nothing and is answered first, before the last-instructor
+     * rule, so it throws nothing even on a course section with one instructor. His teams in other course sections
+     * are never touched.
+     *
+     * @throws IllegalStateException if the instructor is the course section's last instructor
+     */
     public void removeInstructor(Instructor instructor) {
+        if (!this.instructors.contains(instructor)) return;
+        if (this.instructors.size() <= 1) {
+            throw new IllegalStateException("Cannot remove the last instructor from the section");
+        }
+
         // Remove the instructor from the teams if the instructor is already assigned to teams in this section
         if (!instructor.getTeams().isEmpty()) {
             // Get the teams that the instructor is assigned to in this section

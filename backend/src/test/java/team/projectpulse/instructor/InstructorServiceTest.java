@@ -4,9 +4,11 @@ import org.junit.jupiter.api.AfterEach;
 import team.projectpulse.course.Course;
 import team.projectpulse.course.CourseService;
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
+import team.projectpulse.student.Student;
 import team.projectpulse.system.UserUtils;
 import team.projectpulse.user.MyUserPrincipal;
+import team.projectpulse.user.UserService;
 import team.projectpulse.user.userinvitation.UserInvitationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
@@ -43,9 +46,11 @@ class InstructorServiceTest {
     @Mock
     PasswordEncoder passwordEncoder;
     @Mock
-    SectionRepository sectionRepository;
+    SectionService sectionService;
     @Mock
     CourseService courseService;
+    @Mock
+    UserService userService;
     @Mock
     UserUtils userUtils;
 
@@ -122,7 +127,7 @@ class InstructorServiceTest {
         given(this.instructorRepository.save(instructor)).willReturn(instructor);
         doNothing().when(this.userInvitationService).validateUserInvitation(anyString(), anyString(), any(), any(), anyString());
         given(this.courseService.findCourseById(1)).willReturn(this.course);
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.section));
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
 
         // When
         Instructor result = this.instructorService.saveInstructor(instructor, 1, 1, "token", "instructor");
@@ -202,7 +207,7 @@ class InstructorServiceTest {
     void testSetDefaultSection() {
         // Given
         given(this.userUtils.getInstructor()).willReturn(this.instructors.get(0));
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.section));
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
 
         // When
         this.instructorService.setDefaultSection(1);
@@ -222,6 +227,119 @@ class InstructorServiceTest {
 
         // Then
         assertThat(this.instructors.get(0).getDefaultCourse().getCourseId()).isEqualTo(1);
+    }
+
+    @Test
+    void testAssignInstructorToSection() {
+        // Given
+        Instructor instructor = new Instructor("elon", "Elon", "Musk", "e.musk@abc.edu", "123456", true, "instructor");
+        instructor.setId(3);
+        given(this.instructorRepository.findById(3)).willReturn(Optional.of(instructor));
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+
+        // When
+        this.instructorService.assignInstructorToSection(1, 3);
+
+        // Then
+        assertThat(this.section.getInstructors()).hasSize(3);
+        assertThat(instructor.getSections()).containsExactly(this.section);
+    }
+
+    @Test
+    void testRemoveInstructorFromSectionSuccess() {
+        // Given
+        Instructor bingyang = this.instructors.get(0);
+        bingyang.setId(1);
+        given(this.instructorRepository.findById(1)).willReturn(Optional.of(bingyang));
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+
+        // When
+        this.instructorService.removeInstructorFromSection(1, 1);
+
+        // Then
+        assertThat(this.section.getInstructors()).containsExactly(this.instructors.get(1));
+        assertThat(bingyang.getSections()).isEmpty();
+    }
+
+    @Test
+    void testRemoveInstructorFromSectionFailsWhenLastInstructor() {
+        // Given: course section 2 has Bingyang only
+        Instructor bingyang = this.instructors.get(0);
+        bingyang.setId(1);
+        Section sectionWithOneInstructor = new Section();
+        sectionWithOneInstructor.setSectionId(2);
+        sectionWithOneInstructor.addInstructor(bingyang);
+        given(this.instructorRepository.findById(1)).willReturn(Optional.of(bingyang));
+        given(this.sectionService.findSectionById(2)).willReturn(sectionWithOneInstructor);
+
+        // When/Then
+        assertThrows(IllegalStateException.class, () -> this.instructorService.removeInstructorFromSection(2, 1));
+        assertThat(sectionWithOneInstructor.getInstructors()).containsExactly(bingyang);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionReportsAnInvitedAddressAsInvited() {
+        // Given
+        // Typed in a casing the course admin happens to use. The invitation service normalizes before it answers,
+        // so this loop has to normalize too; comparing its own raw string against the service's answer reported a
+        // successful invitation as a failure.
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("new.ta@abc.edu")).willReturn(Optional.empty());
+        given(this.userInvitationService.sendEmailInvitations(1, 1, List.of("new.ta@abc.edu"), "instructor"))
+                .willReturn(Map.of("invited", List.of("new.ta@abc.edu"), "failed", List.of(), "alreadyExists", List.of()));
+
+        // When
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of(" New.TA@abc.edu "));
+
+        // Then
+        assertThat((List<String>) result.get("invited")).containsExactly("new.ta@abc.edu");
+        assertThat((List<String>) result.get("failed")).isEmpty();
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionAddsAnExistingInstructorToTheCourseSectionAndCourse() {
+        // Given: Elon has an instructor account but teaches neither Course 1 nor Section 1
+        Instructor elon = new Instructor("elon", "Elon", "Musk", "e.musk@abc.edu", "123456", true, "instructor");
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("e.musk@abc.edu")).willReturn(Optional.of(elon));
+
+        // When
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("e.musk@abc.edu"));
+
+        // Then
+        assertThat((List<String>) result.get("added")).containsExactly("e.musk@abc.edu");
+        assertThat(this.section.getInstructors()).contains(elon);
+        assertThat(this.course.getInstructors()).contains(elon);
+        verifyNoInteractions(this.userInvitationService);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionReportsAnInstructorAlreadyInTheCourseSection() {
+        // Given: Bill already teaches Section 1
+        Instructor bill = this.instructors.get(1);
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("b.gates@tcu.edu")).willReturn(Optional.of(bill));
+
+        // When
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("b.gates@tcu.edu"));
+
+        // Then
+        assertThat((List<String>) result.get("alreadyExists")).containsExactly("b.gates@tcu.edu");
+        assertThat((List<String>) result.get("added")).isEmpty();
+        assertThat(this.section.getInstructors()).hasSize(2);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionRefusesAStudentAddress() {
+        // Given: John has a student account
+        Student john = new Student("john", "John", "Smith", "j.smith@abc.edu", "123456", true, "student");
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("j.smith@abc.edu")).willReturn(Optional.of(john));
+
+        // When/Then
+        assertThrows(IllegalArgumentException.class,
+                () -> this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("j.smith@abc.edu")));
+        assertThat(this.section.getInstructors()).hasSize(2);
     }
 
 }

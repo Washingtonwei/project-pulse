@@ -1,7 +1,6 @@
 package team.projectpulse.section;
 
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.rubric.Rubric;
 import team.projectpulse.rubric.RubricService;
 import team.projectpulse.system.UserUtils;
@@ -25,7 +24,6 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
@@ -40,23 +38,12 @@ class SectionServiceTest {
     RubricService rubricService;
 
     @Mock
-    InstructorService instructorService;
-
-    @Mock
     UserUtils userUtils;
-
-    @Mock
-    team.projectpulse.user.UserService userService;
-
-    @Mock
-    team.projectpulse.user.userinvitation.UserInvitationService userInvitationService;
 
     @InjectMocks
     SectionService sectionService;
 
     private List<Section> sections;
-
-    private Instructor instructor1;
 
     @BeforeEach
     void setUp() {
@@ -64,8 +51,6 @@ class SectionServiceTest {
 
         Instructor instructor1 = new Instructor("bingyang", "Bingyang", "Wei", "b.wei@tcu.edu", "123456", true, "admin instructor");
         Instructor instructor2 = new Instructor("bill", "Bill", "Gates", "b.gates@tcu.edu", "123456", true, "instructor");
-
-        this.instructor1 = instructor1;
 
         // Create a section
         Section section1 = new Section("2022-2023", LocalDate.of(2022, 8, 15), LocalDate.of(2023, 5, 1), true, DayOfWeek.MONDAY, LocalTime.of(23, 59), DayOfWeek.TUESDAY, LocalTime.of(23, 59));
@@ -186,64 +171,6 @@ class SectionServiceTest {
         assertThat(this.sections.get(0).getRubric().getRubricName()).isEqualTo("Peer Eval Rubric v2");
     }
 
-    @Test
-    void testAssignInstructor() {
-        // Given
-        Instructor instructor = new Instructor("elon", "Elon", "Musk", "e.musk@abc.edu", "123456", true, "instructor");
-        instructor.setId(3);
-
-        given(this.instructorService.findInstructorById(3)).willReturn(instructor);
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
-        given(this.sectionRepository.save(any(Section.class))).willReturn(this.sections.get(0));
-
-        // When
-        this.sectionService.assignInstructor(1, 3);
-
-        // Then
-        assertThat(this.sections.get(0).getInstructors().size()).isEqualTo(3);
-        assertThat(instructor.getSections().size()).isEqualTo(1);
-    }
-
-    @Test
-    void testRemoveInstructorSuccess() {
-        // Given
-        given(this.instructorService.findInstructorById(1)).willReturn(this.instructor1);
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
-        given(this.sectionRepository.save(any(Section.class))).willReturn(this.sections.get(0));
-
-        // When
-        this.sectionService.removeInstructor(1, 1);
-
-        // Then
-        assertThat(this.sections.get(0).getInstructors().size()).isEqualTo(1);
-        assertThat(this.instructor1.getSections().size()).isEqualTo(1);
-        verify(this.sectionRepository, times(1)).save(any(Section.class));
-    }
-
-    @Test
-    void testRemoveInstructorFailsWhenLastInstructor() {
-        // Given - Create a section with only one instructor
-        Section sectionWithOneInstructor = new Section("Test Section",
-                LocalDate.of(2023, 1, 1),
-                LocalDate.of(2023, 12, 31),
-                true,
-                DayOfWeek.MONDAY,
-                LocalTime.of(23, 59),
-                DayOfWeek.TUESDAY,
-                LocalTime.of(23, 59));
-        sectionWithOneInstructor.setSectionId(3);
-        sectionWithOneInstructor.addInstructor(this.instructor1);
-
-        given(this.instructorService.findInstructorById(this.instructor1.getId())).willReturn(this.instructor1);
-        given(this.sectionRepository.findById(3)).willReturn(Optional.of(sectionWithOneInstructor));
-
-        // When/Then
-        assertThrows(
-                IllegalStateException.class,
-                () -> this.sectionService.removeInstructor(3, this.instructor1.getId())
-        );
-    }
-
 //    @Test
 //    void testFindDefaultSection() {
 //        // Given
@@ -282,25 +209,6 @@ class SectionServiceTest {
 
         // Then
         assertThat(result).hasSize(2);
-    }
-
-    @Test
-    void testInviteOrAddInstructorsReportsAnInvitedAddressAsInvited() {
-        // Given
-        // Typed in a casing the course admin happens to use. The invitation service normalizes before it answers,
-        // so this loop has to normalize too; comparing its own raw string against the service's answer reported a
-        // successful invitation as a failure.
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(this.sections.get(0)));
-        given(this.userService.findUserByEmail("new.ta@abc.edu")).willReturn(Optional.empty());
-        given(this.userInvitationService.sendEmailInvitations(1, 1, List.of("new.ta@abc.edu"), "instructor"))
-                .willReturn(Map.of("invited", List.of("new.ta@abc.edu"), "failed", List.of(), "alreadyExists", List.of()));
-
-        // When
-        Map<String, Object> result = this.sectionService.inviteOrAddInstructors(1, 1, List.of(" New.TA@abc.edu "));
-
-        // Then
-        assertThat((List<String>) result.get("invited")).containsExactly("new.ta@abc.edu");
-        assertThat((List<String>) result.get("failed")).isEmpty();
     }
 
 }

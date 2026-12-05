@@ -1,6 +1,7 @@
 package team.projectpulse.section;
 
 import team.projectpulse.instructor.Instructor;
+import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.instructor.converter.InstructorToInstructorDtoConverter;
 import team.projectpulse.instructor.dto.InstructorDto;
 import team.projectpulse.section.converter.SectionDtoToSectionConverter;
@@ -22,14 +23,16 @@ import java.util.Map;
 public class SectionController {
 
     private final SectionService sectionService;
+    private final InstructorService instructorService;
     private final SectionToSectionDtoConverter sectionToSectionDtoConverter;
     private final SectionDtoToSectionConverter sectionDtoToSectionConverter;
     private final UserInvitationService userInvitationService;
     private final InstructorToInstructorDtoConverter instructorToInstructorDtoConverter;
 
 
-    public SectionController(SectionService sectionService, SectionToSectionDtoConverter sectionToSectionDtoConverter, SectionDtoToSectionConverter sectionDtoToSectionConverter, UserInvitationService userInvitationService, InstructorToInstructorDtoConverter instructorToInstructorDtoConverter) {
+    public SectionController(SectionService sectionService, InstructorService instructorService, SectionToSectionDtoConverter sectionToSectionDtoConverter, SectionDtoToSectionConverter sectionDtoToSectionConverter, UserInvitationService userInvitationService, InstructorToInstructorDtoConverter instructorToInstructorDtoConverter) {
         this.sectionService = sectionService;
+        this.instructorService = instructorService;
         this.sectionToSectionDtoConverter = sectionToSectionDtoConverter;
         this.sectionDtoToSectionConverter = sectionDtoToSectionConverter;
         this.userInvitationService = userInvitationService;
@@ -86,7 +89,7 @@ public class SectionController {
 
     @PutMapping("/{sectionId}/instructors/{instructorId}")
     public Result assignInstructor(@PathVariable Integer sectionId, @PathVariable Integer instructorId) {
-        this.sectionService.assignInstructor(sectionId, instructorId);
+        this.instructorService.assignInstructorToSection(sectionId, instructorId);
         return new Result(true, StatusCode.SUCCESS, "Assign instructor successfully", null);
     }
 
@@ -101,7 +104,7 @@ public class SectionController {
 
     @DeleteMapping("/{sectionId}/instructors/{instructorId}")
     public Result removeInstructor(@PathVariable Integer sectionId, @PathVariable Integer instructorId) {
-        this.sectionService.removeInstructor(sectionId, instructorId);
+        this.instructorService.removeInstructorFromSection(sectionId, instructorId);
         return new Result(true, StatusCode.SUCCESS, "Remove instructor successfully", null);
     }
 
@@ -122,7 +125,7 @@ public class SectionController {
 
     @PostMapping("/{sectionId}/instructors/invite-or-add")
     public Result inviteOrAddInstructors(@RequestParam Integer courseId, @PathVariable Integer sectionId, @RequestBody List<String> emails) {
-        Map<String, Object> result = this.sectionService.inviteOrAddInstructors(courseId, sectionId, emails);
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(courseId, sectionId, emails);
         return new Result(true, StatusCode.SUCCESS, "Instructors invited or added successfully", result);
     }
 
