@@ -16,13 +16,13 @@ import java.util.Map;
 public class RubricService {
 
     private final RubricRepository rubricRepository;
-    private final CriterionRepository criterionRepository;
+    private final CriterionService criterionService;
     private final UserUtils userUtils;
 
 
-    public RubricService(RubricRepository rubricRepository, CriterionRepository criterionRepository, UserUtils userUtils) {
+    public RubricService(RubricRepository rubricRepository, CriterionService criterionService, UserUtils userUtils) {
         this.rubricRepository = rubricRepository;
-        this.criterionRepository = criterionRepository;
+        this.criterionService = criterionService;
         this.userUtils = userUtils;
     }
 
@@ -62,8 +62,7 @@ public class RubricService {
 
     public void addCriterionToRubric(Integer rubricId, Integer criterionId) {
         Rubric rubric = findRubricById(rubricId);
-        Criterion criterion = this.criterionRepository.findById(criterionId)
-                .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
+        Criterion criterion = this.criterionService.findCriterionById(criterionId);
 
         // Check if the criterion is already in the rubric
         if (!rubric.getCriteria().contains(criterion)) {
@@ -73,8 +72,7 @@ public class RubricService {
 
     public void removeCriterionFromRubric(Integer rubricId, Integer criterionId) {
         Rubric rubric = findRubricById(rubricId);
-        Criterion criterion = this.criterionRepository.findById(criterionId)
-                .orElseThrow(() -> new ObjectNotFoundException("criterion", criterionId));
+        Criterion criterion = this.criterionService.findCriterionById(criterionId);
 
         // Check if the criterion is in the rubric
         if (rubric.getCriteria().contains(criterion)) {

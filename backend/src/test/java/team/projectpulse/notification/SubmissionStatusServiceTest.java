@@ -9,7 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import team.projectpulse.activity.ActivityService;
 import team.projectpulse.evaluation.EvaluationService;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
+import team.projectpulse.student.StudentService;
 import team.projectpulse.team.Team;
 
 import java.util.List;
@@ -33,7 +33,7 @@ class SubmissionStatusServiceTest {
     private static final String WEEK = "2023-W32";
 
     @Mock
-    StudentRepository studentRepository;
+    StudentService studentService;
     @Mock
     ActivityService activityService;
     @Mock
@@ -56,7 +56,7 @@ class SubmissionStatusServiceTest {
         this.carol = student(12, "Carol", "Clark", teamA, false);
         this.dave = student(13, "Dave", "Davis", teamB, true);
         this.erin = student(14, "Erin", "Evans", null, true);
-        given(this.studentRepository.findBySectionSectionId(SECTION_ID))
+        given(this.studentService.findStudentsBySectionId(SECTION_ID))
                 .willReturn(List.of(this.dave, this.erin, this.carol, this.bob, this.alice));
     }
 

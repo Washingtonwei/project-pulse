@@ -12,7 +12,7 @@ import team.projectpulse.ram.requirement.SectionType;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.system.exception.RequirementDocumentRejectedException;
 import team.projectpulse.team.Team;
-import team.projectpulse.team.TeamRepository;
+import team.projectpulse.team.TeamService;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -22,13 +22,13 @@ import java.util.Map;
 public class DocumentService {
 
     private final DocumentRepository documentRepository;
-    private final TeamRepository teamRepository;
+    private final TeamService teamService;
     private final DocumentTemplateRegistry documentTemplateRegistry;
 
 
-    public DocumentService(DocumentRepository documentRepository, TeamRepository teamRepository, DocumentTemplateRegistry documentTemplateRegistry) {
+    public DocumentService(DocumentRepository documentRepository, TeamService teamService, DocumentTemplateRegistry documentTemplateRegistry) {
         this.documentRepository = documentRepository;
-        this.teamRepository = teamRepository;
+        this.teamService = teamService;
         this.documentTemplateRegistry = documentTemplateRegistry;
     }
 
@@ -81,8 +81,7 @@ public class DocumentService {
     }
 
     public RequirementDocument createRequirementDocument(Integer teamId, DocumentType type) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = this.teamService.findTeamById(teamId);
 
         // A team gets each document type once (BR-document-creation). A second ARCHITECTURAL_DESIGN for team 1, which
         // already has one, is refused with "This team already has the Architectural Design. ...", a 400 the course admin

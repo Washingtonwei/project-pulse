@@ -10,7 +10,7 @@ import team.projectpulse.ram.requirement.dto.CreateArtifactLinkRequest;
 import team.projectpulse.ram.requirement.dto.UpdateArtifactLinkRequest;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.team.Team;
-import team.projectpulse.team.TeamRepository;
+import team.projectpulse.team.TeamService;
 
 import java.util.HashSet;
 import java.util.List;
@@ -23,12 +23,12 @@ import java.util.stream.Collectors;
 public class ArtifactLinkService {
 
     private final RequirementArtifactService requirementArtifactService;
-    private final TeamRepository teamRepository;
+    private final TeamService teamService;
     private final ArtifactLinkRepository artifactLinkRepository;
 
-    public ArtifactLinkService(RequirementArtifactService requirementArtifactService, TeamRepository teamRepository, ArtifactLinkRepository artifactLinkRepository) {
+    public ArtifactLinkService(RequirementArtifactService requirementArtifactService, TeamService teamService, ArtifactLinkRepository artifactLinkRepository) {
         this.requirementArtifactService = requirementArtifactService;
-        this.teamRepository = teamRepository;
+        this.teamService = teamService;
         this.artifactLinkRepository = artifactLinkRepository;
     }
 
@@ -50,8 +50,7 @@ public class ArtifactLinkService {
     }
 
     public ArtifactLink createArtifactLink(Integer teamId, CreateArtifactLinkRequest createArtifactLinkRequest) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = this.teamService.findTeamById(teamId);
         RequirementArtifact sourceArtifact = this.requirementArtifactService.findRequirementArtifactById(teamId, createArtifactLinkRequest.sourceArtifactId());
         RequirementArtifact targetArtifact = this.requirementArtifactService.findRequirementArtifactById(teamId, createArtifactLinkRequest.targetArtifactId());
 
@@ -332,8 +331,7 @@ public class ArtifactLinkService {
                 continue;
             }
             if (team == null) {
-                team = this.teamRepository.findById(teamId)
-                        .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+                team = this.teamService.findTeamById(teamId);
             }
             // A new link, UC-report -> STK-grader, with the route's team. Notes stay empty: a student adds them, if at
             // all, through the link routes. JPA auditing stamps createdAt and createdBy on save.

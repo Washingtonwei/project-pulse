@@ -1,11 +1,11 @@
 package team.projectpulse.team;
 
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorRepository;
+import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
+import team.projectpulse.student.StudentService;
 import team.projectpulse.system.UserUtils;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import jakarta.transaction.Transactional;
@@ -25,18 +25,18 @@ import java.util.Map;
 public class TeamService {
 
     private final TeamRepository teamRepository;
-    private final StudentRepository studentRepository;
-    private final InstructorRepository instructorRepository;
+    private final StudentService studentService;
+    private final InstructorService instructorService;
     private final UserUtils userUtils;
-    private final SectionRepository sectionRepository;
+    private final SectionService sectionService;
 
 
-    public TeamService(TeamRepository teamRepository, StudentRepository studentRepository, InstructorRepository instructorRepository, UserUtils userUtils, SectionRepository sectionRepository) {
+    public TeamService(TeamRepository teamRepository, StudentService studentService, InstructorService instructorService, UserUtils userUtils, SectionService sectionService) {
         this.teamRepository = teamRepository;
-        this.studentRepository = studentRepository;
-        this.instructorRepository = instructorRepository;
+        this.studentService = studentService;
+        this.instructorService = instructorService;
         this.userUtils = userUtils;
-        this.sectionRepository = sectionRepository;
+        this.sectionService = sectionService;
     }
 
     public Page<Team> findByCriteria(Map<String, String> searchCriteria, Pageable pageable) {
@@ -78,8 +78,7 @@ public class TeamService {
     public void assignStudentToTeam(Integer teamId, Integer studentId) {
         Team team = findTeamById(teamId);
 
-        Student student = this.studentRepository.findById(studentId)
-                .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        Student student = this.studentService.findStudentById(studentId);
 
         // AssignStudentToTeamAuthorizationManager would have already checked if the student and team are in the same section
 
@@ -96,8 +95,7 @@ public class TeamService {
     public void removeStudentFromTeam(Integer teamId, Integer studentId) {
         Team team = findTeamById(teamId);
 
-        Student student = this.studentRepository.findById(studentId)
-                .orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        Student student = this.studentService.findStudentById(studentId);
 
         // Check if the student is on the team
         if (team.getStudents().contains(student)) {
@@ -108,8 +106,7 @@ public class TeamService {
     public void assignInstructorToTeam(Integer teamId, Integer instructorId) {
         Team team = findTeamById(teamId);
 
-        Instructor instructor = this.instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
+        Instructor instructor = this.instructorService.findInstructorById(instructorId);
 
         // Check if the instructor is already on the team
         if (!instructor.equals(team.getInstructor())) {
@@ -129,8 +126,7 @@ public class TeamService {
         Section oldSection = team.getSection();
 
         // Find the new section
-        Section newSection = this.sectionRepository.findById(newSectionId)
-                .orElseThrow(() -> new ObjectNotFoundException("section", newSectionId));
+        Section newSection = this.sectionService.findSectionById(newSectionId);
 
         // Validate that both sections belong to the same course
         if (!oldSection.getCourse().getCourseId().equals(newSection.getCourse().getCourseId())) {

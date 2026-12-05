@@ -2,9 +2,9 @@ package team.projectpulse.section;
 
 import team.projectpulse.course.Course;
 import team.projectpulse.instructor.Instructor;
-import team.projectpulse.instructor.InstructorRepository;
+import team.projectpulse.instructor.InstructorService;
 import team.projectpulse.rubric.Rubric;
-import team.projectpulse.rubric.RubricRepository;
+import team.projectpulse.rubric.RubricService;
 import team.projectpulse.system.UserUtils;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import jakarta.transaction.Transactional;
@@ -14,7 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import team.projectpulse.user.PeerEvaluationUser;
-import team.projectpulse.user.UserRepository;
+import team.projectpulse.user.UserService;
 import team.projectpulse.user.userinvitation.UserInvitationService;
 
 import java.util.ArrayList;
@@ -28,19 +28,19 @@ import java.util.Map;
 public class SectionService {
 
     private final SectionRepository sectionRepository;
-    private final RubricRepository rubricRepository;
-    private final InstructorRepository instructorRepository;
+    private final RubricService rubricService;
+    private final InstructorService instructorService;
     private final UserUtils userUtils;
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final UserInvitationService userInvitationService;
 
 
-    public SectionService(SectionRepository sectionRepository, RubricRepository rubricRepository, InstructorRepository instructorRepository, UserUtils userUtils, UserRepository userRepository, UserInvitationService userInvitationService) {
+    public SectionService(SectionRepository sectionRepository, RubricService rubricService, InstructorService instructorService, UserUtils userUtils, UserService userService, UserInvitationService userInvitationService) {
         this.sectionRepository = sectionRepository;
-        this.rubricRepository = rubricRepository;
-        this.instructorRepository = instructorRepository;
+        this.rubricService = rubricService;
+        this.instructorService = instructorService;
         this.userUtils = userUtils;
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.userInvitationService = userInvitationService;
     }
 
@@ -112,16 +112,14 @@ public class SectionService {
     }
 
     public void assignRubric(Integer sectionId, Integer rubricId) {
-        Rubric rubric = this.rubricRepository.findById(rubricId)
-                .orElseThrow(() -> new ObjectNotFoundException("rubric", rubricId));
+        Rubric rubric = this.rubricService.findRubricById(rubricId);
         Section oldSection = findSectionById(sectionId);
         oldSection.setRubric(rubric);
         this.sectionRepository.save(oldSection);
     }
 
     public void assignInstructor(Integer sectionId, Integer instructorId) {
-        Instructor instructor = this.instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
+        Instructor instructor = this.instructorService.findInstructorById(instructorId);
         Section oldSection = findSectionById(sectionId);
         oldSection.addInstructor(instructor); // No need to check if the instructor is already in the section since it is a set
         this.sectionRepository.save(oldSection);
@@ -133,8 +131,7 @@ public class SectionService {
     }
 
     public void removeInstructor(Integer sectionId, Integer instructorId) {
-        Instructor instructor = this.instructorRepository.findById(instructorId)
-                .orElseThrow(() -> new ObjectNotFoundException("instructor", instructorId));
+        Instructor instructor = this.instructorService.findInstructorById(instructorId);
         Section oldSection = findSectionById(sectionId);
         // Check if the instructor is in the section
         if (oldSection.getInstructors().contains(instructor)) {
@@ -164,7 +161,7 @@ public class SectionService {
             String email = rawEmail.strip().toLowerCase(Locale.ROOT);
 
             // Check if user with this email already exists
-            PeerEvaluationUser existingUser = this.userRepository.findByEmail(email).orElse(null);
+            PeerEvaluationUser existingUser = this.userService.findUserByEmail(email).orElse(null);
 
             if (existingUser != null) {
                 // User exists - check if they're an instructor

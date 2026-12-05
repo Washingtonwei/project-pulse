@@ -26,7 +26,7 @@ import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.system.exception.RequirementArtifactRejectedException;
 import team.projectpulse.system.exception.VersionRequiredException;
 import team.projectpulse.team.Team;
-import team.projectpulse.team.TeamRepository;
+import team.projectpulse.team.TeamService;
 
 import static team.projectpulse.ram.requirement.ArtifactKeys.label;
 import static team.projectpulse.ram.requirement.ArtifactKeys.withArticle;
@@ -44,17 +44,17 @@ import java.util.stream.Collectors;
 public class RequirementArtifactService {
 
     private final RequirementArtifactRepository requirementArtifactRepository;
-    private final TeamRepository teamRepository;
+    private final TeamService teamService;
     private final DocumentRepository documentRepository;
     private final DocumentSectionRepository documentSectionRepository;
     private final DocumentTemplateRegistry documentTemplateRegistry;
     private final ArtifactLinkRepository artifactLinkRepository;
 
-    public RequirementArtifactService(RequirementArtifactRepository requirementArtifactRepository, TeamRepository teamRepository,
+    public RequirementArtifactService(RequirementArtifactRepository requirementArtifactRepository, TeamService teamService,
                                       DocumentRepository documentRepository, DocumentSectionRepository documentSectionRepository, DocumentTemplateRegistry documentTemplateRegistry,
                                       ArtifactLinkRepository artifactLinkRepository) {
         this.requirementArtifactRepository = requirementArtifactRepository;
-        this.teamRepository = teamRepository;
+        this.teamService = teamService;
         this.documentRepository = documentRepository;
         this.documentSectionRepository = documentSectionRepository;
         this.documentTemplateRegistry = documentTemplateRegistry;
@@ -191,8 +191,7 @@ public class RequirementArtifactService {
      * is null until the insert, so the save inserts.
      */
     private void assignTeamAndCheckKeyAvailability(Integer teamId, RequirementArtifact newRequirementArtifact) {
-        Team team = this.teamRepository.findById(teamId)
-                .orElseThrow(() -> new ObjectNotFoundException("team", teamId));
+        Team team = this.teamService.findTeamById(teamId);
 
         newRequirementArtifact.setTeam(team);
         requireKeyFree(teamId, newRequirementArtifact.getArtifactKey(), null);

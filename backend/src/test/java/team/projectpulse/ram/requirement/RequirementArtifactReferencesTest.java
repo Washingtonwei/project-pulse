@@ -9,7 +9,7 @@ import team.projectpulse.ram.document.DocumentRepository;
 import team.projectpulse.ram.document.DocumentSectionRepository;
 import team.projectpulse.ram.document.template.DocumentTemplateRegistry;
 import team.projectpulse.ram.requirement.dto.ArtifactReferrerDto;
-import team.projectpulse.team.TeamRepository;
+import team.projectpulse.team.TeamService;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +28,7 @@ class RequirementArtifactReferencesTest {
     RequirementArtifactRepository requirementArtifactRepository;
 
     @Mock
-    TeamRepository teamRepository;
+    TeamService teamService;
 
 
     @Mock

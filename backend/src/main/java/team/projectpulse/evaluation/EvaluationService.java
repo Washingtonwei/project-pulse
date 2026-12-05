@@ -1,12 +1,12 @@
 package team.projectpulse.evaluation;
 
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.system.WeekKeys;
 import team.projectpulse.system.exception.PeerEvaluationIllegalArgumentException;
 import team.projectpulse.system.exception.ObjectNotFoundException;
 import team.projectpulse.student.Student;
-import team.projectpulse.student.StudentRepository;
+import team.projectpulse.student.StudentService;
 import team.projectpulse.team.Team;
 import jakarta.transaction.Transactional;
 import org.springframework.security.core.Authentication;
@@ -36,15 +36,15 @@ public class EvaluationService {
     private static final String WINDOW_CLOSED_MESSAGE = "The submission window for this peer evaluation has closed, so it can no longer be changed.";
 
     private final PeerEvaluationRepository evaluationRepository;
-    private final StudentRepository studentRepository;
-    private final SectionRepository sectionRepository;
+    private final StudentService studentService;
+    private final SectionService sectionService;
     private final Clock clock; // Clock bean is defined in PeerEvaluationToolApplication.java, this object is for unit testing purposes.
 
 
-    public EvaluationService(PeerEvaluationRepository evaluationRepository, StudentRepository studentRepository, SectionRepository sectionRepository, Clock clock) {
+    public EvaluationService(PeerEvaluationRepository evaluationRepository, StudentService studentService, SectionService sectionService, Clock clock) {
         this.evaluationRepository = evaluationRepository;
-        this.studentRepository = studentRepository;
-        this.sectionRepository = sectionRepository;
+        this.studentService = studentService;
+        this.sectionService = sectionService;
         this.clock = clock;
     }
 
@@ -220,10 +220,10 @@ public class EvaluationService {
         // Create a new weekly peer evaluation report
         WeeklyPeerEvaluationReport report = new WeeklyPeerEvaluationReport();
 
-        report.setSectionName(this.sectionRepository.findById(sectionId).orElseThrow(() -> new ObjectNotFoundException("section", sectionId)).getSectionName());
+        report.setSectionName(this.sectionService.findSectionById(sectionId).getSectionName());
 
         // Get all students in the section
-        List<Student> students = this.studentRepository.findBySectionSectionId(sectionId).stream().filter(student -> student.getTeam() != null).collect(Collectors.toList());
+        List<Student> students = this.studentService.findStudentsBySectionId(sectionId).stream().filter(student -> student.getTeam() != null).collect(Collectors.toList());
 
         // For each student, compute her average total score, collect all public comments and private comments, and compute rating averages for each criterion.
         students.forEach(student -> {
@@ -240,14 +240,14 @@ public class EvaluationService {
     }
 
     public PeerEvaluationAverage generateWeeklyPeerEvaluationSummaryForStudent(Integer studentId, String week) {
-        Student student = this.studentRepository.findById(studentId).orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        Student student = this.studentService.findStudentById(studentId);
         PeerEvaluationAverage peerEvaluationAverage = getPeerEvaluationAverage(week, student);
         peerEvaluationAverage.setPrivateComments(null); // Do not include private comments in the summary.
         return peerEvaluationAverage;
     }
 
     public List<PeerEvaluationAverage> generateEvaluationSummariesForStudent(Integer studentId, String startWeek, String endWeek) {
-        Student student = this.studentRepository.findById(studentId).orElseThrow(() -> new ObjectNotFoundException("student", studentId));
+        Student student = this.studentService.findStudentById(studentId);
 
         List<String> weeks = getWeeksBetween(startWeek, endWeek);
 

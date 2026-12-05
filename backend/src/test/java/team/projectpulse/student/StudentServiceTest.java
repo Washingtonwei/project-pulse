@@ -3,7 +3,7 @@ package team.projectpulse.student;
 import org.junit.jupiter.api.AfterEach;
 import team.projectpulse.instructor.Instructor;
 import team.projectpulse.section.Section;
-import team.projectpulse.section.SectionRepository;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.system.UserUtils;
 import team.projectpulse.user.MyUserPrincipal;
 import team.projectpulse.user.userinvitation.UserInvitationService;
@@ -38,7 +38,7 @@ class StudentServiceTest {
     @Mock
     StudentRepository studentRepository;
     @Mock
-    SectionRepository sectionRepository;
+    SectionService sectionService;
     @Mock
     UserInvitationService userInvitationService;
     @Mock
@@ -107,7 +107,7 @@ class StudentServiceTest {
         // Given
         Student jan = new Student("jan", "Jan", "Mckinney", "j.mckinney@abc.edu", "Abc123456", true, "student");
         doNothing().when(this.userInvitationService).validateUserInvitation(anyString(), anyString(), anyInt(), anyInt(), anyString());
-        given(this.sectionRepository.findById(1)).willReturn(Optional.of(new Section()));
+        given(this.sectionService.findSectionById(1)).willReturn(new Section());
         given(this.passwordEncoder.encode(anyString())).willReturn("Encoded Password");
         given(this.studentRepository.save(jan)).willReturn(jan);
 

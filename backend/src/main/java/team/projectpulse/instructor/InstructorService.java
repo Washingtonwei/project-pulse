@@ -1,7 +1,7 @@
 package team.projectpulse.instructor;
 
 import team.projectpulse.course.Course;
-import team.projectpulse.course.CourseRepository;
+import team.projectpulse.course.CourseService;
 import team.projectpulse.section.Section;
 import team.projectpulse.section.SectionRepository;
 import team.projectpulse.system.UserUtils;
@@ -27,16 +27,16 @@ public class InstructorService {
     private final UserInvitationService userInvitationService;
     private final PasswordEncoder passwordEncoder;
     private final SectionRepository sectionRepository;
-    private final CourseRepository courseRepository;
+    private final CourseService courseService;
     private final UserUtils userUtils;
 
 
-    public InstructorService(InstructorRepository instructorRepository, UserInvitationService userInvitationService, PasswordEncoder passwordEncoder, SectionRepository sectionRepository, CourseRepository courseRepository, UserUtils userUtils) {
+    public InstructorService(InstructorRepository instructorRepository, UserInvitationService userInvitationService, PasswordEncoder passwordEncoder, SectionRepository sectionRepository, CourseService courseService, UserUtils userUtils) {
         this.instructorRepository = instructorRepository;
         this.userInvitationService = userInvitationService;
         this.passwordEncoder = passwordEncoder;
         this.sectionRepository = sectionRepository;
-        this.courseRepository = courseRepository;
+        this.courseService = courseService;
         this.userUtils = userUtils;
     }
 
@@ -79,9 +79,9 @@ public class InstructorService {
         }
 
         // Add the instructor to the course and section
-        Course course = this.courseRepository.findById(courseId)
-                .orElseThrow(() -> new ObjectNotFoundException("course", courseId));
+        Course course = this.courseService.findCourseById(courseId);
         course.addInstructor(newInstructor);
+        // A repository call, not SectionService.findSectionById: SectionService depends on this service (OI-104).
         Section section = this.sectionRepository.findById(sectionId)
                 .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
         section.addInstructor(newInstructor);
@@ -127,6 +127,7 @@ public class InstructorService {
 
     public void setDefaultSection(Integer sectionId) {
         Instructor instructor = this.userUtils.getInstructor();
+        // A repository call, not SectionService.findSectionById: SectionService depends on this service (OI-104).
         Section section = this.sectionRepository.findById(sectionId)
                 .orElseThrow(() -> new ObjectNotFoundException("section", sectionId));
         // Make sure the section belongs to the default course of the instructor
@@ -138,8 +139,7 @@ public class InstructorService {
 
     public void setDefaultCourse(Integer courseId) {
         Instructor instructor = this.userUtils.getInstructor();
-        Course course = this.courseRepository.findById(courseId)
-                .orElseThrow(() -> new ObjectNotFoundException("course", courseId));
+        Course course = this.courseService.findCourseById(courseId);
         instructor.setDefaultCourse(course);
         instructor.setDefaultSection(null); // Reset the default section
     }
