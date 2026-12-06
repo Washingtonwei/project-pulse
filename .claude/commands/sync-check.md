@@ -67,7 +67,7 @@ For each in-scope **business rule** and **use case**, locate the owning code via
 | BR-assistant-enablement, BR-assistant-socratic, BR-explicit-acceptance, BR-authored-prevails | AI assistant behavior | AI area (not built) |
 | BR-source-material-import | Only team member imports source material | import (not built) |
 | BR-comment-access | Comment access; allowed under review lock | `ram/collaboration/CommentService` + comment URL rules (teamMembership) |
-| BR-team-single-instructor | Team ≥1 instructor, commonly two | `team/TeamService`, `team/Team` entity; cf. `section/Section.removeInstructor` (course-section-level ≥1, reached through `instructor/InstructorService.removeInstructorFromSection`) |
+| BR-team-single-instructor | Team has at most one instructor, may have none | `team/TeamService`, `team/Team` entity; cf. `section/Section.removeInstructor` (course-section-level ≥1, reached through `instructor/InstructorService.removeInstructorFromSection`) |
 | BR-active-weeks | Active weeks; eval only active, WAR anytime | `evaluation/EvaluationService.addPeerEvaluation`; `activity/ActivityService.saveActivity` |
 | BR-evaluation-editable-until-close | Eval editable post-submit | `evaluation/EvaluationService.updatePeerEvaluation` |
 | BR-evaluation-submission-window | Eval previous-week / one-week window | `evaluation/EvaluationService` add vs update |
