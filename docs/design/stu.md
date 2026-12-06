@@ -73,7 +73,7 @@ classDiagram
 - Route: `SectionController.sendEmailInvitationsToStudents` (unchanged); guard: `SectionOwnershipAuthorizationManager` in `SecurityConfiguration`.
 - Service and entity: [`user/userinvitation`](../../backend/src/main/java/team/projectpulse/user/userinvitation/). The refusal is a new `InvalidEmailAddressesException` in `system/exception`, answered by a new handler in `ExceptionHandlerAdvice`.
 
-The form also serves UC-INS-invite-instructors through its role choice, so the page-side check and count apply to both roles. The server-side check is on the student route only; the instructor route gets its own when that use case is designed (OI-94).
+The form also serves UC-INS-invite-instructors through its role choice, so the page-side check and count apply to both roles. The server runs the same check on both routes: `requireWellFormed` is shared with the instructor route (see [ins.md](ins.md)).
 
 ## Sequence
 
