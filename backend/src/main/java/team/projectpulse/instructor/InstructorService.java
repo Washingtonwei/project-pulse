@@ -183,7 +183,7 @@ public class InstructorService {
         Course course = section.getCourse();
 
         // The whole batch is cleaned and checked before any address is handled, so a batch is either refused whole
-        // (4a) or handled whole, and nothing can stop the loop below partway through. Stopping partway used to roll
+        // (4a) or handled whole, and no address can stop the loop below partway through. Stopping partway used to roll
         // back invitations already emailed and leave their links dead (OI-54). Cleaning matches the student route:
         // null and blank entries dropped, the rest stripped, checked as typed, then lowercased and de-duplicated.
         // For [" F.Smith@tcu.edu ", null, "", "f.smith@tcu.edu", "john.doe.tcu.edu"] the check refuses the batch
