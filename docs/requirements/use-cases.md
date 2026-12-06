@@ -1546,44 +1546,41 @@ Details:
 4. The course admin provides instructor emails and confirms that she has finished.
 5. The system validates the course admin's inputs according to the emails format defined in the Associated Information of this use case.
 6. The system displays the number of emails.
-7. The system displays the email message.
-8. See the Associated Information section for the default message.
-9. The course admin either confirms to send the invitation (continues the normal flow) or chooses to modify the details (return to step 3).
-10. The system adds each address that belongs to an instructor account to the course section and its course, and sends an invitation email to each address that has no account.
-11. The system reports to the course admin which addresses it added and which it invited.
-12. Use case ends.
+7. The course admin either confirms to send the invitation (continues the normal flow) or chooses to modify the emails (returns to step 4).
+8. The system adds each address that belongs to an instructor account to the course section and its course, and sends an invitation email to each address that has no account, with the invitation message defined in the Associated Information of this use case.
+9. The system reports to the course admin which addresses it added and which it invited.
+10. Use case ends.
 
 **Extensions:**
 - **4a. Input validation rule violation:**
   - 4a1. The system alerts the course admin that an input validation rule is violated and displays the nature and location of the error.
   - 4a2. The course admin corrects the mistake and returns to step 4 of the normal flow.
-- **6a. The course admin indicates to personalize the default email message:**
-  - 6a1. The course admin customizes the email content and confirms the message.
-  - 6a2. Returns to step 6 of the normal flow.
-- **10a. The system cannot email one or more of the addresses:**
-  - 10a1. The system continues with the remaining addresses rather than abandoning the batch, so that a single undeliverable address does not cost the other instructors their invitation.
-  - 10a2. The system includes the addresses it could not email in its report at step 11, so that the course admin can invite those again.
-  - 10a3. Returns to step 11 of the normal flow.
-- **10b. One or more of the addresses already belongs to an instructor of the course section:**
-  - 10b1. The system changes nothing for that address and sends it no email.
-  - 10b2. The system includes those addresses in its report at step 11 as already instructors of the course section.
-  - 10b3. Returns to step 11 of the normal flow.
-- **10c. One or more of the addresses belongs to an account that is not an instructor's (for example, a student's):**
-  - 10c1. The system neither adds nor invites that address, and continues with the remaining addresses, so that one wrong address does not cost the other instructors their place or their invitation.
-  - 10c2. The system includes those addresses in its report at step 11 as not belonging to an instructor.
-  - 10c3. Returns to step 11 of the normal flow.
+- **8a. The system cannot email one or more of the addresses:**
+  - 8a1. The system continues with the remaining addresses rather than abandoning the batch, so that a single undeliverable address does not cost the other instructors their invitation.
+  - 8a2. The system includes the addresses it could not email in its report at step 9, so that the course admin can invite those again.
+  - 8a3. Returns to step 9 of the normal flow.
+- **8b. One or more of the addresses already belongs to an instructor of the course section:**
+  - 8b1. The system changes nothing for that address and sends it no email.
+  - 8b2. The system includes those addresses in its report at step 9 as already instructors of the course section.
+  - 8b3. Returns to step 9 of the normal flow.
+- **8c. One or more of the addresses belongs to an account that is not an instructor's (for example, a student's):**
+  - 8c1. The system neither adds nor invites that address, and continues with the remaining addresses, so that one wrong address does not cost the other instructors their place or their invitation.
+  - 8c2. The system includes those addresses in its report at step 9 as not belonging to an instructor.
+  - 8c3. Returns to step 9 of the normal flow.
 
 **Priority:** High
 **Frequency of Use:** 1 user, 1 usage per year.
 **Business Rules:** BR-invitations-admin-only
 
 **Associated Information:**
-- Email format: emails are separated by semicolons, and the system ignores the spaces around them, any empty entry (such as one left by a trailing semicolon), and any address given twice. Each entry is a single email address of the form name@domain. E.g., Good: john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu Good: john.doe@tcu.edu;f.smith@tcu.edu Good: john.doe@tcu.edu; f.smith@tcu.edu; Bad: john.doe@tcu.edu f.smith@tcu.edu (no semicolon between them, so it reads as one malformed address) Bad: john.doe.tcu.edu (no @) Default email message: *Subject: Welcome to Project Pulse - Complete Your Registration Hello, [Name of the course admin] has invited you to join Project Pulse. To complete your registration, please use the link below: [Registration link] If you have any questions or need assistance, feel free to contact [course admin's email] or our team directly. Please note: This email is not monitored, so do not reply directly to this message. Best regards, Project Pulse Team*  The invitation link shall be unique for each instructor. The course admin shall be able to cancel the use case at any time prior to submitting it.
+- Email format: emails are separated by semicolons, and the system ignores the spaces around them, any empty entry (such as one left by a trailing semicolon), and any address given twice. Each entry is a single email address of the form name@domain. E.g., Good: john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu Good: john.doe@tcu.edu;f.smith@tcu.edu Good: john.doe@tcu.edu; f.smith@tcu.edu; Bad: john.doe@tcu.edu f.smith@tcu.edu (no semicolon between them, so it reads as one malformed address) Bad: john.doe.tcu.edu (no @)
+- Invitation message: the same for every invitation; the course admin does not edit it. Subject: *Invitation to join Project Pulse*. Body: *Welcome! You have been invited to join Project Pulse. Please click the link below to register: [Register Now, the registration link]*
+- The invitation link shall be unique for each instructor. The course admin shall be able to cancel the use case at any time prior to submitting it.
 - Adding an instructor to a course section also makes her an instructor of the course section's course.
 
 **Related Use Cases:** UC-INS-remove-from-section: Remove an instructor from a course section. UC-INS-assign-instructors: Assign instructors to teams (an instructor must be in the team's course section first).
 **Assumptions:**
-**Open Issues:** OI-94 (the message display and personalization of steps 7 to 9 and 6a), OI-95 (the course an invitation names).
+**Open Issues:** OI-95 (the course an invitation names).
 
 ### **UC-INS-assign-instructors: The course admin assigns instructors to teams**
 

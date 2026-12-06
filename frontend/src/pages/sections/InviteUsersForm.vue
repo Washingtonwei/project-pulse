@@ -64,7 +64,7 @@
       </div>
       <div v-if="summaryData.alreadyExists && summaryData.alreadyExists.length > 0">
         <!-- The same group means different things by role: a student who has an account (UC-STU-invite-students 8b),
-             an instructor already teaching this course section (UC-INS-invite-instructors 10b). -->
+             an instructor already teaching this course section (UC-INS-invite-instructors 8b). -->
         <h4 v-if="summaryRole === 'instructor'">
           Already an instructor of this course section (not added again):
         </h4>
@@ -73,7 +73,7 @@
           <li v-for="email in summaryData.alreadyExists" :key="email">{{ email }}</li>
         </ul>
       </div>
-      <!-- UC-INS-invite-instructors 10c: for example a student's address typed into the instructor batch. -->
+      <!-- UC-INS-invite-instructors 8c: for example a student's address typed into the instructor batch. -->
       <div v-if="summaryData.notAnInstructor && summaryData.notAnInstructor.length > 0">
         <h4>Not an instructor's account (not added or invited):</h4>
         <ul>
@@ -228,7 +228,7 @@ async function sendInvitations() {
     // lists the malformed entries, which are listed and marked as the page's check would have. That is reached only
     // by an entry the page's pattern let through, which the two copies of the pattern should prevent; both routes
     // check. Any other failure leaves the form as it is. A student's address in an instructor batch is not a failure:
-    // it comes back in the summary under notAnInstructor (UC-INS-invite-instructors 10c).
+    // it comes back in the summary under notAnInstructor (UC-INS-invite-instructors 8c).
     const data = error?.response?.data?.data
     if (error?.response?.status === 400 && Array.isArray(data)) {
       malformedEntries.value = data

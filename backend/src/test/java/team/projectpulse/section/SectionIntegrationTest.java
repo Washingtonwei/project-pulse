@@ -592,7 +592,7 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("A student's address is reported, and the rest of the instructor batch is still handled (10c)")
+    @DisplayName("A student's address is reported, and the rest of the instructor batch is still handled (8c)")
     void adminBingyangInviteOrAddInstructorsWithAStudentAddress() throws Exception {
         // John Smith is a seeded student; f.smith@tcu.edu has no account. Bill is already in both seeded course
         // sections, so adding an instructor is covered by InstructorServiceTest, not here.
