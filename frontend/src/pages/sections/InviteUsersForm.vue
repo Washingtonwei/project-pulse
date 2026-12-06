@@ -63,9 +63,21 @@
         </ul>
       </div>
       <div v-if="summaryData.alreadyExists && summaryData.alreadyExists.length > 0">
-        <h4>Already has an account (not invited again):</h4>
+        <!-- The same group means different things by role: a student who has an account (UC-STU-invite-students 8b),
+             an instructor already teaching this course section (UC-INS-invite-instructors 10b). -->
+        <h4 v-if="summaryRole === 'instructor'">
+          Already an instructor of this course section (not added again):
+        </h4>
+        <h4 v-else>Already has an account (not invited again):</h4>
         <ul>
           <li v-for="email in summaryData.alreadyExists" :key="email">{{ email }}</li>
+        </ul>
+      </div>
+      <!-- UC-INS-invite-instructors 10c: for example a student's address typed into the instructor batch. -->
+      <div v-if="summaryData.notAnInstructor && summaryData.notAnInstructor.length > 0">
+        <h4>Not an instructor's account (not added or invited):</h4>
+        <ul>
+          <li v-for="email in summaryData.notAnInstructor" :key="email">{{ email }}</li>
         </ul>
       </div>
     </div>
@@ -102,6 +114,8 @@ const inviteRole = ref<'student' | 'instructor'>('student')
 const submitting = ref(false) // To prevent multiple submissions
 const showSummary = ref<boolean>(false)
 const summaryData = ref<any>(null)
+// The role the summary answers for, kept apart from the radio button, which the course admin may change later.
+const summaryRole = ref<'student' | 'instructor'>('student')
 const malformedEntries = ref<string[]>([]) // Listed under the input (UC-STU-invite-students 4a1)
 
 const MALFORMED_TAG_CLASS = 'invite-tag--malformed'
@@ -196,6 +210,7 @@ async function sendInvitations() {
         entries
       )
       summaryData.value = response.data
+      summaryRole.value = 'student'
       showSummary.value = true
     } else {
       const response: InviteOrAddInstructorsResponse = await inviteOrAddInstructors(
@@ -204,14 +219,16 @@ async function sendInvitations() {
         entries
       )
       summaryData.value = response.data
+      summaryRole.value = 'instructor'
       showSummary.value = true
     }
   } catch (error: any) {
     // The interceptor in utils/request.ts has already toasted every failure, a network error included, so nothing
     // here toasts again. The one case handled is the server's own check (4a) refusing the batch: a 400 whose data
     // lists the malformed entries, which are listed and marked as the page's check would have. That is reached only
-    // by an entry the page's pattern let through, which the two copies of the pattern should prevent. Any other
-    // failure, for example inviting a student's address as an instructor, leaves the form as it is.
+    // by an entry the page's pattern let through, which the two copies of the pattern should prevent; both routes
+    // check. Any other failure leaves the form as it is. A student's address in an instructor batch is not a failure:
+    // it comes back in the summary under notAnInstructor (UC-INS-invite-instructors 10c).
     const data = error?.response?.data?.data
     if (error?.response?.status === 400 && Array.isArray(data)) {
       malformedEntries.value = data

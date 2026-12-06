@@ -3,7 +3,7 @@
 > Realizes: UC-INS-invite-instructors
 > Depends on: BR-invitations-admin-only, CO-ferpa, DE-gmail-smtp
 > See: [use cases](../requirements/use-cases.md#instructor), [architectural-design.md](architectural-design.md#shared-foundation-components) (shared-foundation component view, Crosscutting Concepts), [stu.md](stu.md) (the student invitation, which shares the form and the invitation service)
-> Captured as built against `main` at `0dc3017` (2026-12-05), then redesigned for extension 10c and the server's format check (OI-54, OI-94); see [Pending redesign](#pending-redesign).
+> Captured as built against `main` at `0dc3017` (2026-12-05), then redesigned for extension 10c and the server's format check (OI-54, OI-94), and built to that redesign.
 
 ## Overview
 
@@ -115,7 +115,7 @@ sequenceDiagram
     end
 ```
 
-With `f.smith@tcu.edu; j.smith@abc.edu; b.gates@abc.edu`, where f.smith@tcu.edu has no account, John Smith (`j.smith@abc.edu`) is a student and Bill an instructor not yet in the course section: f.smith@tcu.edu is invited, John is reported under `notAnInstructor`, Bill is added, and the batch commits, so the link sent to f.smith@tcu.edu works.
+With `f.smith@tcu.edu; j.smith@abc.edu; t.cook@abc.edu` on course section 2, where f.smith@tcu.edu has no account, John Smith (`j.smith@abc.edu`) is a student and Tim (`t.cook@abc.edu`) an instructor of another course: f.smith@tcu.edu is invited, John is reported under `notAnInstructor`, Tim is added to course section 2 and its course, and the batch commits, so the link sent to f.smith@tcu.edu works.
 
 ## API contract
 
@@ -151,40 +151,22 @@ Authorization by the foundation's `SectionOwnershipAuthorizationManager`; mail b
 |---|---|---|
 | UC-INS-invite-instructors, main flow, added | unit | `InstructorServiceTest.testInviteOrAddInstructorsToSectionAddsAnExistingInstructorToTheCourseSectionAndCourse` |
 | main flow, invited | unit | `testInviteOrAddInstructorsToSectionReportsAnInvitedAddressAsInvited` |
-| main flow, null, blank and repeated entries | unit, `testInviteOrAddInstructorsToSectionDropsNullBlankAndRepeatedEntries` | a `null`, a blank entry and `B.Gates@abc.edu` beside `b.gates@abc.edu` are dropped or merged: no exception, nothing reported for them, Bill handled once |
+| main flow, null, blank and repeated entries | unit, `testInviteOrAddInstructorsToSectionDropsNullBlankAndRepeatedEntries` | a `null`, a blank entry and `B.Gates@tcu.edu` beside `b.gates@tcu.edu` (the unit fixture's Bill, already in the course section) are dropped or merged: no exception, nothing reported for them, Bill looked up once and reported under `alreadyExists` |
 | 4a, the server's check | unit, `testInviteOrAddInstructorsToSectionRefusesAMalformedEntry` | a batch holding `f.smith@tcu.edu` and `john.doe.tcu.edu` (the use case's bad example) throws `InvalidEmailAddressesException` naming `john.doe.tcu.edu`; no account lookup, nobody added, no invitation sent |
 | 4a, the server's check | integration, `SectionIntegrationTest.adminBingyangInviteOrAddInstructorsWithAMalformedEntry` | the same body on course section 2: 400, `INVALID_ARGUMENT`, data lists the entry; `GET /sections/2/instructors` is unchanged and `UserInvitationRepository` holds no row for `f.smith@tcu.edu` |
 | 10a | unit, `testInviteOrAddInstructorsToSectionReportsAnAddressThatCouldNotBeEmailed` | an address `sendEmailInvitations` does not report as invited comes back under `failed` |
 | 10b | unit | `testInviteOrAddInstructorsToSectionReportsAnInstructorAlreadyInTheCourseSection` |
-| 10c | unit, `testInviteOrAddInstructorsToSectionReportsANonInstructorAndContinues` | the batch `f.smith@tcu.edu` (no account), `j.smith@abc.edu` (a student), `b.gates@abc.edu` (an instructor not in the course section): f.smith@tcu.edu invited, j.smith@abc.edu under `notAnInstructor`, Bill added, no exception. Replaces `testInviteOrAddInstructorsToSectionRefusesAStudentAddress` |
-| 10c | integration, `adminBingyangInviteOrAddInstructorsWithAStudentAddress` | course section 2, body `j.smith@abc.edu; f.smith@tcu.edu`: 200, `j.smith@abc.edu` under `notAnInstructor`, `f.smith@tcu.edu` under `invited` (or `failed` if Mailpit refuses), and `UserInvitationRepository` holds its row. Bill is already in both seeded course sections, so `added` is covered by the unit test only |
+| 10c | unit, `testInviteOrAddInstructorsToSectionReportsANonInstructorAndContinues` | the batch `f.smith@tcu.edu` (no account), `j.smith@abc.edu` (a student), `t.cook@abc.edu` (Tim, an instructor of another course): f.smith@tcu.edu invited, j.smith@abc.edu under `notAnInstructor`, Tim added to the course section and the course, no exception. Replaces `testInviteOrAddInstructorsToSectionRefusesAStudentAddress` |
+| 10c | integration, `adminBingyangInviteOrAddInstructorsWithAStudentAddress` | course section 2, body `j.smith@abc.edu; f.smith@tcu.edu`: 200, `j.smith@abc.edu` under `notAnInstructor`, `f.smith@tcu.edu` under `invited` (Mailpit accepts every message), and `UserInvitationRepository` holds its row. Bill is already in both seeded course sections, so `added` is covered by the unit test only |
 | not the owner | integration, `adminTimInviteOrAddInstructors` | Tim, course admin of another course, on course section 2: 403 |
 | the page: summary blocks and headings, 4a from the server | hand check (no frontend tests exist for this area) | each outcome shows its own block, the 10b heading follows the role, a refused entry is listed and marked |
 
 ## Open questions / risks
 
-Where the code still departs from the use case after this redesign:
+Where the code still departs from the use case:
 
 - **Steps 7 to 9 and 6a are not built** (OI-94): no message preview, no personalization. Deciding between amending the use case and building the preview stays with OI-94.
 - **An invitation records the `courseId` the caller sent**, not the course section's course (OI-95), for both roles.
 - **An address with a pending invitation of the other role is re-invited under this one** (OI-107). The invitation is keyed by address, so inviting as an instructor an address that holds a pending student invitation overwrites its role, course and course section, and keeps its token; the same happens the other way round. This redesign does not change it.
 - **Each email goes out before its row commits**, so a link clicked mid-batch is refused until the batch ends (as for students, OI-53).
 - **A route with no handler.** `SecurityConfiguration` has a rule for `POST /courses/{courseId}/instructors/email-invitations` and `apis/course` has `sendEmailInvitationsToInstructors`, but no controller serves the route and no page calls the client; removal is recorded in OI-106.
-
-## Pending redesign
-
-### UC-INS-invite-instructors
-
-**Trigger:** extension 10c, added to the use case in #206 (OI-54), and the server-side format check and entry cleaning recorded in OI-94. Behavior changes: a non-instructor's address is reported, not refused; a malformed, `null` or blank entry is refused or dropped before anything happens.
-
-**Changes:**
-- `InstructorService.inviteOrAddInstructorsToSection`: drop null and blank entries and strip; call `UserInvitationService.requireWellFormed`; lowercase and drop repeats; in the loop, put a non-instructor's address under `notAnInstructor` instead of throwing; return the five groups.
-- `UserInvitationService.requireWellFormed`: `private static` becomes `public static`; its Javadoc and the "The instructor invitation does not check yet (OI-94)" comment in `sendEmailInvitations` are updated.
-- `InviteUsersForm.vue`: a `notAnInstructor` block; the 10b heading by role; the catch-block comment that names "inviting a student's address as an instructor" as a failure is updated.
-- `apis/section/types.ts`: `notAnInstructor` in `InviteOrAddInstructorsResponse`.
-
-**Replaced decision:** none was recorded; the baseline's throw had no decision behind it (OI-54).
-
-**Tests asserting the old behavior:** `InstructorServiceTest.testInviteOrAddInstructorsToSectionRefusesAStudentAddress` (expects the `IllegalArgumentException`). New rows: see [Tests](#tests).
-
-**Close-out:** OI-54 checked; OI-94 trimmed to the message preview decision; the row moves as the transition table's "A redesign delta is built" line says (Build and Verify from the code and tests, `(redesign pending)` removed), and this entry is deleted.

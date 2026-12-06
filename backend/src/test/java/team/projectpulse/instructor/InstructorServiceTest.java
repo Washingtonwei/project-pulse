@@ -7,6 +7,7 @@ import team.projectpulse.section.Section;
 import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
 import team.projectpulse.system.UserUtils;
+import team.projectpulse.system.exception.InvalidEmailAddressesException;
 import team.projectpulse.user.MyUserPrincipal;
 import team.projectpulse.user.UserService;
 import team.projectpulse.user.userinvitation.UserInvitationService;
@@ -26,6 +27,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -330,16 +332,80 @@ class InstructorServiceTest {
     }
 
     @Test
-    void testInviteOrAddInstructorsToSectionRefusesAStudentAddress() {
-        // Given: John has a student account
+    void testInviteOrAddInstructorsToSectionReportsANonInstructorAndContinues() {
+        // Given: f.smith@tcu.edu has no account, John Smith has a student account, and Tim is an instructor of
+        // another course who teaches neither Course 1 nor Section 1. John comes in the middle of the batch.
         Student john = new Student("john", "John", "Smith", "j.smith@abc.edu", "123456", true, "student");
+        Instructor tim = new Instructor("tim", "Tim", "Cook", "t.cook@abc.edu", "123456", true, "admin instructor");
         given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("f.smith@tcu.edu")).willReturn(Optional.empty());
         given(this.userService.findUserByEmail("j.smith@abc.edu")).willReturn(Optional.of(john));
+        given(this.userService.findUserByEmail("t.cook@abc.edu")).willReturn(Optional.of(tim));
+        given(this.userInvitationService.sendEmailInvitations(1, 1, List.of("f.smith@tcu.edu"), "instructor"))
+                .willReturn(Map.of("invited", List.of("f.smith@tcu.edu"), "failed", List.of(), "alreadyExists", List.of()));
 
-        // When/Then
-        assertThrows(IllegalArgumentException.class,
-                () -> this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("j.smith@abc.edu")));
+        // When: no exception, so the invitation emailed before John is not rolled back
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1,
+                List.of("f.smith@tcu.edu", "j.smith@abc.edu", "t.cook@abc.edu"));
+
+        // Then
+        assertThat((List<String>) result.get("invited")).containsExactly("f.smith@tcu.edu");
+        assertThat((List<String>) result.get("notAnInstructor")).containsExactly("j.smith@abc.edu");
+        assertThat((List<String>) result.get("added")).containsExactly("t.cook@abc.edu");
+        assertThat((List<String>) result.get("alreadyExists")).isEmpty();
+        assertThat((List<String>) result.get("failed")).isEmpty();
+        assertThat(this.section.getInstructors()).contains(tim).hasSize(3);
+        assertThat(this.course.getInstructors()).contains(tim);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionDropsNullBlankAndRepeatedEntries() {
+        // Given: a null, a blank entry, and Bill's address twice in two casings. Bill already teaches Section 1.
+        Instructor bill = this.instructors.get(1);
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("b.gates@tcu.edu")).willReturn(Optional.of(bill));
+
+        // When: no 500 from the null, and the blank entry is not reported as failed
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1,
+                Arrays.asList(null, "  ", "B.Gates@tcu.edu", "b.gates@tcu.edu"));
+
+        // Then: Bill is handled once, and nothing else is reported
+        assertThat((List<String>) result.get("alreadyExists")).containsExactly("b.gates@tcu.edu");
+        assertThat((List<String>) result.get("failed")).isEmpty();
+        assertThat((List<String>) result.get("invited")).isEmpty();
+        verify(this.userService, times(1)).findUserByEmail(anyString());
+        verifyNoInteractions(this.userInvitationService);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionRefusesAMalformedEntry() {
+        // Given: the use case's bad example, after a good address
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+
+        // When
+        InvalidEmailAddressesException exception = assertThrows(InvalidEmailAddressesException.class,
+                () -> this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("f.smith@tcu.edu", "john.doe.tcu.edu")));
+
+        // Then: the refusal names only the bad entry, and nobody is looked up, added or emailed
+        assertThat(exception.getAddresses()).containsExactly("john.doe.tcu.edu");
+        verifyNoInteractions(this.userService, this.userInvitationService);
         assertThat(this.section.getInstructors()).hasSize(2);
+    }
+
+    @Test
+    void testInviteOrAddInstructorsToSectionReportsAnAddressThatCouldNotBeEmailed() {
+        // Given: f.smith@tcu.edu has no account, and the mail server refuses its invitation
+        given(this.sectionService.findSectionById(1)).willReturn(this.section);
+        given(this.userService.findUserByEmail("f.smith@tcu.edu")).willReturn(Optional.empty());
+        given(this.userInvitationService.sendEmailInvitations(1, 1, List.of("f.smith@tcu.edu"), "instructor"))
+                .willReturn(Map.of("invited", List.of(), "failed", List.of("f.smith@tcu.edu"), "alreadyExists", List.of()));
+
+        // When
+        Map<String, Object> result = this.instructorService.inviteOrAddInstructorsToSection(1, 1, List.of("f.smith@tcu.edu"));
+
+        // Then
+        assertThat((List<String>) result.get("failed")).containsExactly("f.smith@tcu.edu");
+        assertThat((List<String>) result.get("invited")).isEmpty();
     }
 
 }

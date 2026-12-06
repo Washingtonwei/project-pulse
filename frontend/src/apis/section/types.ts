@@ -134,7 +134,8 @@ export interface InviteOrAddInstructorsResponse {
   data: {
     added: string[]
     invited: string[]
-    alreadyExists: string[]
+    alreadyExists: string[] // Already instructors of the course section (UC-INS-invite-instructors 10b)
+    notAnInstructor: string[] // Accounts that are not an instructor's, such as a student's (10c)
     failed: string[] // Addresses whose invitation email could not be delivered, to be retried
   }
 }
