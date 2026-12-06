@@ -121,18 +121,21 @@ With `f.smith@tcu.edu; j.smith@abc.edu; b.gates@abc.edu`, where f.smith@tcu.edu 
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
 |---|---|---|---|---|
-| `POST /sections/{sectionId}/instructors/invite-or-add` (changed) | the course admin who owns the course section (BR-invitations-admin-only) | `courseId` (query), the addresses (body) | 200, `added`, `invited`, `alreadyExists` (10b), `notAnInstructor` (10c, new), `failed` (10a) | 4a: 400 `INVALID_ARGUMENT`, message "These addresses are not valid email addresses", data lists every malformed entry (trimmed, as typed); nothing is added, saved or sent. 10c is no longer an error. Not the owner: 403 |
+| `POST /sections/{sectionId}/instructors/invite-or-add` (changed) | the course admin who owns the course section (BR-invitations-admin-only) | `courseId` (query), the addresses (body) | 200, `added`, `invited`, `alreadyExists` (10b), `notAnInstructor` (10c, new), `failed` (10a): each a list of addresses, lowercased, in the order first sent; a batch left empty by cleaning gets five empty lists | 4a: 400 `INVALID_ARGUMENT`, message "These addresses are not valid email addresses", data lists every malformed entry (trimmed, as typed); nothing is added, saved or sent. 10c is no longer an error. Not the owner: 403 |
 
 ## Key decisions
 
 - **Decide per address by what the address belongs to.** One form serves both cases, so the course admin need not know who already has an account. Rejected (recorded in #206): a separate "add an existing instructor" use case beside the invitation.
 - **Report and continue for 10c.** An account that is not an instructor's goes under `notAnInstructor` and the loop goes on, as 10c1 says, so the batch commits and every email sent has a live token behind it. Rejected: refusing the batch up front, which would make one wrong address cost the other instructors their place (decided in #206).
-- **Check the whole batch before handling any address.** The format check runs once, before the loop, so a malformed entry refuses the batch before anyone is added or emailed. Rejected: relying on `sendEmailInvitations`, which would check each new address in the middle of the loop, after earlier addresses were emailed, and so bring back the dead links 10c removes. The check is skipped there for instructors, as today.
+- **Check the whole batch before handling any address.** The format check runs once, before the loop, so a malformed entry refuses the batch before anyone is added or emailed. Rejected: relying on `sendEmailInvitations`, which would check each new address in the middle of the loop, after earlier addresses were emailed, and so bring back the dead links 10c removes. `sendEmailInvitations` keeps checking for students only; its comment says the instructor caller has already checked the batch.
 - **One copy of the pattern.** `UserInvitationService.requireWellFormed` becomes public and both routes call it, so the student and instructor routes refuse exactly the same entries. Rejected: a second copy in `InstructorService`, and moving the pattern into a new utility class, more movement than one caller justifies.
 - **Clean the batch as the student route does.** The use case's format line now matches the student one (empty entries and repeats ignored). Null and blank entries are dropped and the rest trimmed before the check, lowercased and de-duplicated after it, matching [stu.md](stu.md#key-decisions) ("validate trimmed, report as typed"). This removes the 500 on a `null` entry and the blank entry reported under "failed".
+- **An instructor account is an `Instructor`.** The account's type decides, as today, whatever its roles (Bingyang's `admin instructor` included) and whether it is deactivated; anything else (a `Student`) goes under `notAnInstructor`. Rejected: reading the roles string, a second definition of the same fact. Whether a deactivated instructor should be added is not something the use case asks; a wrong guess here breaks no requirement.
+- **10b is about the course section only.** An instructor already in the course but not in the course section is added, and `Course.addInstructor` changes nothing for him (both ends are sets). The course is always the course section's own (`section.getCourse()`), never the `courseId` the caller sent, which only the invitation records (OI-95).
+- **`failed` is anything the invitation call does not report as invited** (10a), as today: an address that gained an account between the lookup and the call lands there too, which tells the course admin to look again rather than claiming an email went out.
 - **Adding goes through the entities.** `Section.addInstructor` keeps both ends of the association in step and is idempotent; `Course.addInstructor` makes the instructor one of the course's too. No explicit save: the course section is loaded in the same transaction and owns the join table.
 - **One invitation call per new address, reusing the student path.** `sendEmailInvitations` brings the token reuse, the per-address send isolation (10a), and the CO-ferpa logging with it. Rejected: a separate instructor invitation path, and one batch call for all new addresses, which would reorder the loop for no requirement.
-- **The summary's 10b heading follows the role.** For an instructor it reads "Already an instructor of this course section (not added again)"; for a student it keeps "Already has an account (not invited again)". The new block reads "Not an instructor's account (not added or invited)".
+- **The summary's 10b heading follows the role.** For an instructor it reads "Already an instructor of this course section (not added again)"; for a student it keeps "Already has an account (not invited again)". The new block reads "Not an instructor's account (not added or invited)" and sits after that one. The confirmation in step 6 keeps its wording ("Send invitations to N addresses?"), since step 6 asks only for the number. Nothing new is logged: the groups go back to the course admin, and a log line would have to name addresses (CO-ferpa).
 
 ## Data model
 
@@ -148,14 +151,14 @@ Authorization by the foundation's `SectionOwnershipAuthorizationManager`; mail b
 |---|---|---|
 | UC-INS-invite-instructors, main flow, added | unit | `InstructorServiceTest.testInviteOrAddInstructorsToSectionAddsAnExistingInstructorToTheCourseSectionAndCourse` |
 | main flow, invited | unit | `testInviteOrAddInstructorsToSectionReportsAnInvitedAddressAsInvited` |
-| main flow, null, blank and repeated entries | unit | a `null`, a blank entry and `B.Gates@abc.edu` beside `b.gates@abc.edu` are dropped or merged: no exception, nothing reported for them, Bill handled once |
-| 4a, the server's check | unit | a batch holding `f.smith@tcu.edu` and `john.doe.tcu.edu` (the use case's bad example) throws `InvalidEmailAddressesException` naming `john.doe.tcu.edu`; no account lookup, nobody added, no invitation sent |
-| 4a, the server's check | integration | the same body on the route: 400, `INVALID_ARGUMENT`, data lists the entry; the course section's instructors and pending invitations are unchanged |
-| 10a | unit | an address `sendEmailInvitations` does not report as invited comes back under `failed` |
+| main flow, null, blank and repeated entries | unit, `testInviteOrAddInstructorsToSectionDropsNullBlankAndRepeatedEntries` | a `null`, a blank entry and `B.Gates@abc.edu` beside `b.gates@abc.edu` are dropped or merged: no exception, nothing reported for them, Bill handled once |
+| 4a, the server's check | unit, `testInviteOrAddInstructorsToSectionRefusesAMalformedEntry` | a batch holding `f.smith@tcu.edu` and `john.doe.tcu.edu` (the use case's bad example) throws `InvalidEmailAddressesException` naming `john.doe.tcu.edu`; no account lookup, nobody added, no invitation sent |
+| 4a, the server's check | integration, `SectionIntegrationTest.adminBingyangInviteOrAddInstructorsWithAMalformedEntry` | the same body on course section 2: 400, `INVALID_ARGUMENT`, data lists the entry; `GET /sections/2/instructors` is unchanged and `UserInvitationRepository` holds no row for `f.smith@tcu.edu` |
+| 10a | unit, `testInviteOrAddInstructorsToSectionReportsAnAddressThatCouldNotBeEmailed` | an address `sendEmailInvitations` does not report as invited comes back under `failed` |
 | 10b | unit | `testInviteOrAddInstructorsToSectionReportsAnInstructorAlreadyInTheCourseSection` |
-| 10c | unit | the batch `f.smith@tcu.edu` (no account), `j.smith@abc.edu` (a student), `b.gates@abc.edu` (an instructor not in the course section): f.smith@tcu.edu invited, j.smith@abc.edu under `notAnInstructor`, Bill added, no exception. Replaces `testInviteOrAddInstructorsToSectionRefusesAStudentAddress` |
-| 10c | integration | the route with a student's address and a new address: 200, the student under `notAnInstructor`, the new address's invitation saved |
-| not the owner | integration | another course admin calling the route: 403 |
+| 10c | unit, `testInviteOrAddInstructorsToSectionReportsANonInstructorAndContinues` | the batch `f.smith@tcu.edu` (no account), `j.smith@abc.edu` (a student), `b.gates@abc.edu` (an instructor not in the course section): f.smith@tcu.edu invited, j.smith@abc.edu under `notAnInstructor`, Bill added, no exception. Replaces `testInviteOrAddInstructorsToSectionRefusesAStudentAddress` |
+| 10c | integration, `adminBingyangInviteOrAddInstructorsWithAStudentAddress` | course section 2, body `j.smith@abc.edu; f.smith@tcu.edu`: 200, `j.smith@abc.edu` under `notAnInstructor`, `f.smith@tcu.edu` under `invited` (or `failed` if Mailpit refuses), and `UserInvitationRepository` holds its row. Bill is already in both seeded course sections, so `added` is covered by the unit test only |
+| not the owner | integration, `adminTimInviteOrAddInstructors` | Tim, course admin of another course, on course section 2: 403 |
 | the page: summary blocks and headings, 4a from the server | hand check (no frontend tests exist for this area) | each outcome shows its own block, the 10b heading follows the role, a refused entry is listed and marked |
 
 ## Open questions / risks
@@ -164,6 +167,7 @@ Where the code still departs from the use case after this redesign:
 
 - **Steps 7 to 9 and 6a are not built** (OI-94): no message preview, no personalization. Deciding between amending the use case and building the preview stays with OI-94.
 - **An invitation records the `courseId` the caller sent**, not the course section's course (OI-95), for both roles.
+- **An address with a pending invitation of the other role is re-invited under this one** (OI-107). The invitation is keyed by address, so inviting as an instructor an address that holds a pending student invitation overwrites its role, course and course section, and keeps its token; the same happens the other way round. This redesign does not change it.
 - **Each email goes out before its row commits**, so a link clicked mid-batch is refused until the batch ends (as for students, OI-53).
 - **A route with no handler.** `SecurityConfiguration` has a rule for `POST /courses/{courseId}/instructors/email-invitations` and `apis/course` has `sendEmailInvitationsToInstructors`, but no controller serves the route and no page calls the client; removal is recorded in OI-106.
 
@@ -183,4 +187,4 @@ Where the code still departs from the use case after this redesign:
 
 **Tests asserting the old behavior:** `InstructorServiceTest.testInviteOrAddInstructorsToSectionRefusesAStudentAddress` (expects the `IllegalArgumentException`). New rows: see [Tests](#tests).
 
-**Close-out:** OI-54 checked; OI-94 trimmed to the message preview decision; the row's marker cleared.
+**Close-out:** OI-54 checked; OI-94 trimmed to the message preview decision; the row moves as the transition table's "A redesign delta is built" line says (Build and Verify from the code and tests, `(redesign pending)` removed), and this entry is deleted.
