@@ -165,23 +165,49 @@ public class InstructorService {
         section.removeInstructor(instructor);
     }
 
+    /**
+     * Invites or adds instructors to a course section (UC-INS-invite-instructors), deciding per address by what it
+     * belongs to. For "f.smith@tcu.edu; j.smith@abc.edu; t.cook@abc.edu" on course section 2: f.smith@tcu.edu has no
+     * account and is emailed an invitation; John Smith is a student and is reported, not refused; Tim, an instructor
+     * of another course, is added to course section 2 and to its course. An instructor account is an
+     * {@link Instructor}, whatever its roles and whether it is enabled. The course is always the course section's
+     * own; {@code courseId} only goes into the invitation (OI-95).
+     *
+     * @return five lists of lowercased addresses, in the order first sent: "added", "invited", "alreadyExists"
+     * (already instructors of the course section, 10b), "notAnInstructor" (10c), and "failed" (not emailed, 10a)
+     * @throws team.projectpulse.system.exception.InvalidEmailAddressesException if any entry is not an email address
+     * (4a); nothing is then looked up, added or sent
+     */
     public Map<String, Object> inviteOrAddInstructorsToSection(Integer courseId, Integer sectionId, List<String> emails) {
         Section section = this.sectionService.findSectionById(sectionId);
         Course course = section.getCourse();
 
-        List<String> addedEmails = new ArrayList<>(); // Emails of instructors added directly, no need to send invitation
-        List<String> invitedEmails = new ArrayList<>(); // Emails of instructors invited, need to send invitation email
-        List<String> alreadyExistsEmails = new ArrayList<>(); // Emails of instructors already in the section, no need to add or invite
-        List<String> failedEmails = new ArrayList<>(); // Emails that are invited but whose invitation email could not be delivered
+        // The whole batch is cleaned and checked before any address is handled, so a batch is either refused whole
+        // (4a) or handled whole, and nothing can stop the loop below partway through. Stopping partway used to roll
+        // back invitations already emailed and leave their links dead (OI-54). Cleaning matches the student route:
+        // null and blank entries dropped, the rest stripped, checked as typed, then lowercased and de-duplicated.
+        // For [" F.Smith@tcu.edu ", null, "", "f.smith@tcu.edu", "john.doe.tcu.edu"] the check refuses the batch
+        // naming "john.doe.tcu.edu", and nobody is looked up, added or emailed; without that last entry the loop
+        // sees the one address "f.smith@tcu.edu".
+        List<String> trimmedEmails = emails.stream()
+                .filter(email -> email != null && !email.isBlank())
+                .map(String::strip)
+                .toList();
+        UserInvitationService.requireWellFormed(trimmedEmails);
+        // Lowercased here exactly as the invitation path lowercases, so the account lookup, the invitation written
+        // there, and the groups reported back all speak about the same string.
+        List<String> normalizedEmails = trimmedEmails.stream()
+                .map(email -> email.toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
 
-        for (String rawEmail : emails) {
-            // Normalized exactly as the invitation path normalizes, so the account lookup here, the invitation
-            // written there, and the buckets reported back all speak about the same string. Without this the
-            // comparison below misses: the service answers with the normalized address while this loop still
-            // holds what the course admin typed, and a successful invitation is reported as a failure.
-            String email = rawEmail.strip().toLowerCase(Locale.ROOT);
+        List<String> addedEmails = new ArrayList<>(); // Instructors added directly, no invitation needed
+        List<String> invitedEmails = new ArrayList<>(); // Addresses with no account, emailed an invitation
+        List<String> alreadyExistsEmails = new ArrayList<>(); // Instructors already in the course section (10b)
+        List<String> notAnInstructorEmails = new ArrayList<>(); // Accounts that are not an instructor's (10c)
+        List<String> failedEmails = new ArrayList<>(); // Invited, but the invitation email could not be delivered (10a)
 
-            // Check if user with this email already exists
+        for (String email : normalizedEmails) {
             PeerEvaluationUser existingUser = this.userService.findUserByEmail(email).orElse(null);
 
             if (existingUser != null) {
@@ -199,8 +225,10 @@ public class InstructorService {
                         addedEmails.add(email);
                     }
                 } else {
-                    // User exists but is not an instructor - cannot add
-                    throw new IllegalArgumentException("User with email " + email + " exists but is not an instructor");
+                    // An account that is not an instructor's, such as John Smith's student account: neither added
+                    // nor invited, and the loop goes on, so the instructors after him still get their place or their
+                    // invitation (10c).
+                    notAnInstructorEmails.add(email);
                 }
             } else {
                 // User doesn't exist - send invitation. An address whose email could not be delivered is reported
@@ -221,6 +249,7 @@ public class InstructorService {
         result.put("added", addedEmails);
         result.put("invited", invitedEmails);
         result.put("alreadyExists", alreadyExistsEmails);
+        result.put("notAnInstructor", notAnInstructorEmails);
         result.put("failed", failedEmails);
         return result;
     }

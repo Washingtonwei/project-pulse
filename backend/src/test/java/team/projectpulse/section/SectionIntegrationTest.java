@@ -3,6 +3,7 @@ package team.projectpulse.section;
 import tools.jackson.databind.json.JsonMapper;
 import team.projectpulse.AbstractIntegrationTest;
 import team.projectpulse.system.StatusCode;
+import team.projectpulse.user.userinvitation.UserInvitationRepository;
 import org.hamcrest.Matchers;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -36,6 +38,9 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     JsonMapper jsonMapper;
+
+    @Autowired
+    UserInvitationRepository userInvitationRepository;
 
     String adminBingyangToken;
 
@@ -581,6 +586,60 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void studentJohnGetInstructors() throws Exception {
         this.mockMvc.perform(get(this.baseUrl + "/sections/2/instructors").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
+                .andExpect(jsonPath("$.message").value("No permission."));
+    }
+
+    @Test
+    @DisplayName("A student's address is reported, and the rest of the instructor batch is still handled (10c)")
+    void adminBingyangInviteOrAddInstructorsWithAStudentAddress() throws Exception {
+        // John Smith is a seeded student; f.smith@tcu.edu has no account. Bill is already in both seeded course
+        // sections, so adding an instructor is covered by InstructorServiceTest, not here.
+        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
+        requestParams.add("courseId", "1");
+        String json = this.jsonMapper.writeValueAsString(List.of("j.smith@abc.edu", "f.smith@tcu.edu"));
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS))
+                .andExpect(jsonPath("$.data.notAnInstructor").value(Matchers.contains("j.smith@abc.edu")))
+                .andExpect(jsonPath("$.data.invited").value(Matchers.contains("f.smith@tcu.edu")))
+                .andExpect(jsonPath("$.data.added").isEmpty())
+                .andExpect(jsonPath("$.data.alreadyExists").isEmpty())
+                .andExpect(jsonPath("$.data.failed").isEmpty());
+
+        // The invitation emailed before nothing went wrong is kept, so its link works
+        assertThat(this.userInvitationRepository.findById("f.smith@tcu.edu")).isPresent();
+    }
+
+    @Test
+    @DisplayName("A malformed entry refuses the whole instructor batch before anything is added or sent (4a)")
+    void adminBingyangInviteOrAddInstructorsWithAMalformedEntry() throws Exception {
+        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
+        requestParams.add("courseId", "1");
+        String json = this.jsonMapper.writeValueAsString(List.of("f.smith@tcu.edu", "john.doe.tcu.edu"));
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.data").value(Matchers.contains("john.doe.tcu.edu")));
+
+        // Nothing changed: course section 2 still has its two seeded instructors, and no invitation was saved
+        this.mockMvc.perform(get(this.baseUrl + "/sections/2/instructors").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(jsonPath("$.data", Matchers.hasSize(2)));
+        assertThat(this.userInvitationRepository.findById("f.smith@tcu.edu")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A course admin who does not own the course section cannot invite or add its instructors")
+    void adminTimInviteOrAddInstructors() throws Exception {
+        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
+        requestParams.add("courseId", "1");
+        String json = this.jsonMapper.writeValueAsString(List.of("f.smith@tcu.edu"));
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
                 .andExpect(jsonPath("$.message").value("No permission."));

@@ -157,7 +157,8 @@ public class UserInvitationService {
 
         // The format check runs on the trimmed entries, before lowercasing, so a refusal names each entry as the
         // course admin typed it, and before anything is looked up, saved or sent, so a refused batch leaves no
-        // trace (UC-STU-invite-students 4a). The instructor invitation does not check yet (OI-94).
+        // trace (UC-STU-invite-students 4a). Instructors are not checked here: InstructorService
+        // .inviteOrAddInstructorsToSection checks its whole batch before it calls here one address at a time.
         if ("student".equals(role)) {
             requireWellFormed(trimmedEmails);
         }
@@ -211,9 +212,10 @@ public class UserInvitationService {
     }
 
     /**
-     * Refuses the batch if any entry is not a single email address of the form name@domain (UC-STU-invite-students
-     * step 5 and extension 4a). The invite form runs the same pattern first, in {@code utils/emailAddress.ts}; this is
-     * the authority, since the body is a plain list any client can send.
+     * Refuses the batch if any entry is not a single email address of the form name@domain (step 5 and extension 4a
+     * of both UC-STU-invite-students and UC-INS-invite-instructors). The invite form runs the same pattern first, in
+     * {@code utils/emailAddress.ts}; this is the authority, since the body is a plain list any client can send. Both
+     * routes call this one method, so they refuse exactly the same entries.
      *
      * <p>The pattern is one {@code @} with at least one character on each side, and no whitespace or {@code ;}
      * anywhere. For the entries {@code ["v.gordon@abc.edu", "john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu"]}
@@ -224,7 +226,7 @@ public class UserInvitationService {
      * @param entries trimmed, non-blank entries, not yet lowercased
      * @throws InvalidEmailAddressesException listing each malformed entry as typed
      */
-    private static void requireWellFormed(List<String> entries) {
+    public static void requireWellFormed(List<String> entries) {
         List<String> malformed = entries.stream()
                 .filter(entry -> !EMAIL_ADDRESS_PATTERN.matcher(entry).matches())
                 .distinct()
