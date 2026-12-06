@@ -33,7 +33,7 @@ The remainder of this document contains terms followed by their definitions. Ter
 
 ## **Team**
 
-A group of users (students or instructors) collaborating on a single project. In the senior design course a team usually consists of 5–6 students working with a real external client through the full project lifecycle, and is assigned a single instructor — its TCU instructor (see BR-team-single-instructor).
+A group of users (students or instructors) collaborating on a single project. In the senior design course a team usually consists of 5–6 students working with a real external client through the full project lifecycle, and has at most one instructor, its TCU instructor (see BR-team-single-instructor).
 
 Teams are the unit at which weekly activity reports are produced, and the cohort within which peer evaluations are exchanged. They are also the ownership boundary for requirement artifacts and documents.
 

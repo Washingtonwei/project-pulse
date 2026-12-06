@@ -25,17 +25,17 @@ These business rules apply across Project Pulse. The course-administration rules
 
 # **Course Administration**
 
-- **BR-section-admin-only:** Only a course admin may create or edit a course section, configure its active-weeks window (per BR-active-weeks), or assign a rubric to it.
-- **BR-invitations-admin-only:** Only a course admin may invite students to a course section or invite instructors to register an account. Each invitation is delivered by email with a registration link unique to the invitee.
+- **BR-section-admin-only:** Only a course admin may create or edit a course section, configure its active-weeks window (per BR-active-weeks), assign a rubric to it, or remove an instructor from it.
+- **BR-invitations-admin-only:** Only a course admin may invite students to a course section or invite or add instructors to a course section. Each invitation is delivered by email with a registration link unique to the invitee.
 - **BR-account-self-setup:** A student or instructor sets up her own account by using the unique registration link from her invitation email; the system permits self-setup only against an unconsumed invitation.
-- **BR-team-admin-only:** Only a course admin may create, edit, or delete a team within a course section, and only a course admin may assign students or instructors to a team or remove them from one. The single-instructor cardinality per team is governed by BR-team-single-instructor.
+- **BR-team-admin-only:** Only a course admin may create, edit, or delete a team within a course section, and only a course admin may assign students or instructors to a team or remove them from one. How many instructors a team may have (at most one) is governed by BR-team-single-instructor.
 - **BR-student-lifecycle:** A course admin, or an instructor assigned to the student's course section, may deactivate or reactivate a student — deactivation revokes the student's access while preserving her submitted work. Only a course admin may delete a student; deletion is physical and unrecoverable and also removes the student's weekly activity reports and peer evaluations.
 - **BR-instructor-lifecycle:** Only a course admin may deactivate or reactivate an instructor; deactivation revokes the instructor's access while retaining her record.
 - **BR-rubric-admin-only:** Only a course admin may create, edit, or delete a rubric or its criteria.
 
 # **Teams and Instructor Assignment**
 
-- **BR-team-single-instructor:** Each team is assigned a single instructor — its TCU instructor; an instructor may be assigned to multiple teams.
+- **BR-team-single-instructor:** Each team has at most one instructor, its TCU instructor, and may have none until one is assigned; an instructor may supervise several teams.
 
 # **Weekly Activity Report and Peer Evaluation**
 

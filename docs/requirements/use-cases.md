@@ -83,7 +83,6 @@ The note below is **not** the catalog. It records scope context only: a few Proj
 **Existing Project Pulse capabilities** (used but not yet specified as use cases):
 - The course admin creates a course (course sections are created in the Course Section area below)
 - The course admin transfers teams or students between course sections
-- The course admin assigns instructors to, and removes them from, a course section (a course section keeps at least one instructor; removing an instructor also takes them off that course section's teams and clears it as their default course section)
 - The course admin selects built-in templates for a team (hardcoded for the MVP; document creation is specified as UC-TPL-provision-documents)
 
 **Deferred or on hold** (not yet specified as use cases):
@@ -1522,25 +1521,26 @@ Details:
 
 ## **Instructor**
 
-### **UC-INS-invite-instructors: The course admin invites instructors to register an account**
+### **UC-INS-invite-instructors: The course admin invites or adds instructors to a course section**
 
-**UC ID and Name:** UC-INS-invite-instructors: Invite instructors to register an account
+**UC ID and Name:** UC-INS-invite-instructors: Invite or add instructors to a course section
 **Created By:**
 **Date Created:**
 **Primary Actor:** course admin
 **Secondary Actors:** instructor
-**Trigger:** The course admin indicates to invite instructors to register an account.
-**Description:** The course admin wants to invite instructors to register an account in the system, so that they can help supervise the senior design projects.
+**Trigger:** The course admin indicates to invite or add instructors to a course section.
+**Description:** The course admin wants instructors to teach a course section, so that they can help supervise the senior design projects. An address that belongs to an instructor account is added to the course section right away; an address with no account is invited to register, and its instructor joins the course section when she sets up her account (UC-ACC-setup-instructor-account).
 
 **Preconditions:**
 - PRE-1. The course admin is logged into the system.
 
 **Postconditions:**
-- POST-1. An invitation email is sent to each invited instructor address.
-- POST-2. The course admin is told which addresses could not be emailed.
+- POST-1. Each address that belongs to an instructor account not yet in the course section is an instructor of the course section and of its course.
+- POST-2. An invitation email is sent to each address that has no account.
+- POST-3. The course admin is told which addresses were added, which were invited, which were already instructors of the course section, which belong to an account that is not an instructor's, and which could not be emailed.
 
 **Main Success Scenario:**
-1. The course admin indicates to invite instructors to register an account.
+1. The course admin indicates to invite or add instructors to a course section.
 2. The system asks the course admin to provide instructors' emails.
 3. See the Associated Information section for format.
 4. The course admin provides instructor emails and confirms that she has finished.
@@ -1549,8 +1549,9 @@ Details:
 7. The system displays the email message.
 8. See the Associated Information section for the default message.
 9. The course admin either confirms to send the invitation (continues the normal flow) or chooses to modify the details (return to step 3).
-10. The system sends out an email to each email address.
-11. Use case ends.
+10. The system adds each address that belongs to an instructor account to the course section and its course, and sends an invitation email to each address that has no account.
+11. The system reports to the course admin which addresses it added and which it invited.
+12. Use case ends.
 
 **Extensions:**
 - **4a. Input validation rule violation:**
@@ -1561,8 +1562,16 @@ Details:
   - 6a2. Returns to step 6 of the normal flow.
 - **10a. The system cannot email one or more of the addresses:**
   - 10a1. The system continues with the remaining addresses rather than abandoning the batch, so that a single undeliverable address does not cost the other instructors their invitation.
-  - 10a2. The system reports to the course admin which addresses it could not email, so that she can invite those again.
-  - 10a3. Use case ends.
+  - 10a2. The system includes the addresses it could not email in its report at step 11, so that the course admin can invite those again.
+  - 10a3. Returns to step 11 of the normal flow.
+- **10b. One or more of the addresses already belongs to an instructor of the course section:**
+  - 10b1. The system changes nothing for that address and sends it no email.
+  - 10b2. The system includes those addresses in its report at step 11 as already instructors of the course section.
+  - 10b3. Returns to step 11 of the normal flow.
+- **10c. One or more of the addresses belongs to an account that is not an instructor's (for example, a student's):**
+  - 10c1. The system neither adds nor invites that address, and continues with the remaining addresses, so that one wrong address does not cost the other instructors their place or their invitation.
+  - 10c2. The system includes those addresses in its report at step 11 as not belonging to an instructor.
+  - 10c3. Returns to step 11 of the normal flow.
 
 **Priority:** High
 **Frequency of Use:** 1 user, 1 usage per year.
@@ -1570,9 +1579,11 @@ Details:
 
 **Associated Information:**
 - Email format: emails shall be separated by semicolon and the system shall ignore spaces in between. E.g., Good: john.doe@tcu.edu; f.smith@tcu.edu; tim.johnson@tcu.edu; lily.p.lee@tcu.edu Good: john.doe@tcu.edu;f.smith@tcu.edu Bad: john.doe@tcu.edu; f.smith@tcu.edu; Bad: john.doe@tcu.edu f.smith@tcu.edu Default email message: *Subject: Welcome to Project Pulse - Complete Your Registration Hello, [Name of the course admin] has invited you to join Project Pulse. To complete your registration, please use the link below: [Registration link] If you have any questions or need assistance, feel free to contact [course admin's email] or our team directly. Please note: This email is not monitored, so do not reply directly to this message. Best regards, Project Pulse Team*  The invitation link shall be unique for each instructor. The course admin shall be able to cancel the use case at any time prior to submitting it.
+- Adding an instructor to a course section also makes her an instructor of the course section's course.
 
+**Related Use Cases:** UC-INS-remove-from-section: Remove an instructor from a course section. UC-INS-assign-instructors: Assign instructors to teams (an instructor must be in the team's course section first).
 **Assumptions:**
-**Open Issues:**
+**Open Issues:** OI-54 (extension 10c is not built yet: today a non-instructor's address aborts the batch), OI-94 (the message display and personalization of steps 7 to 9 and 6a), OI-95 (the course an invitation names).
 
 ### **UC-INS-assign-instructors: The course admin assigns instructors to teams**
 
@@ -1595,7 +1606,7 @@ Details:
 **Main Success Scenario:**
 1. The course admin indicates to assign instructors to teams.
 2. The system displays a list of teams and a list of instructors .
-3. The course admin selects a team and assigns one or more instructors to it.
+3. The course admin selects a team and assigns an instructor to it.
 4. The course admin repeats this step until she confirms that she has finished assigning instructors to all the teams.
 5. The system displays the team assignment information and asks the course admin to confirm the assignment.
 6. The course admin confirms the assignment.
@@ -1658,6 +1669,55 @@ Details:
 **Assumptions:**
 **Open Issues:**
 
+### **UC-INS-remove-from-section: The course admin removes an instructor from a course section**
+
+**UC ID and Name:** UC-INS-remove-from-section: Remove an instructor from a course section
+**Created By:**
+**Date Created:**
+**Primary Actor:** course admin
+**Secondary Actors:**
+**Trigger:** The course admin indicates to remove an instructor from a course section.
+**Description:** The course admin wants to remove an instructor from a course section, so that this instructor no longer teaches the course section or supervises any of its teams.
+
+**Preconditions:**
+- PRE-1. The course admin is logged into the system.
+- PRE-2. The instructor is an instructor of the course section.
+
+**Postconditions:**
+- POST-1. The instructor is no longer an instructor of the course section.
+- POST-2. The instructor no longer supervises any team in the course section; each such team has no instructor until one is assigned (UC-INS-assign-instructors).
+- POST-3. If the course section was the instructor's default course section, she has no default course section.
+
+**Main Success Scenario:**
+1. The course admin indicates to manage the instructors of a course section.
+2. The system displays the instructors of the course section.
+3. The course admin selects an instructor to remove.
+4. The system asks the course admin to confirm the removal.
+5. The course admin confirms the removal.
+6. The system removes the instructor from the course section, removes her from every team she supervises in the course section, and clears the course section as her default course section if it was.
+7. The system displays the remaining instructors of the course section.
+8. Use case ends.
+
+**Extensions:**
+- **3a. The instructor is the course section's only instructor:**
+  - 3a1. The system does not let the course admin remove her: the removal is not offered for a course section's only instructor, and a request to remove her anyway is refused with the reason that a course section keeps at least one instructor.
+  - 3a2. Use case ends.
+- **5a. The course admin cancels the removal:**
+  - 5a1. The system changes nothing.
+  - 5a2. Use case ends.
+
+**Priority:** Medium
+**Frequency of Use:** Rare. 1 user, a few usages per year.
+**Business Rules:** BR-section-admin-only, BR-team-single-instructor, BR-section-scoped-access
+
+**Associated Information:**
+- The instructor's teams in other course sections, and her membership in the course, are unchanged.
+- The system does not notify the removed instructor, unlike a removal from a single team (UC-INS-remove-instructor).
+
+**Related Use Cases:** UC-INS-assign-instructors: Assign instructors to teams (to give the teams she supervised a new instructor). UC-INS-invite-instructors: Invite or add instructors to a course section.
+**Assumptions:**
+**Open Issues:**
+
 ### **UC-INS-find-instructors: The course admin finds instructors**
 
 **UC ID and Name:** UC-INS-find-instructors: Find instructors
@@ -1685,7 +1745,7 @@ Details:
 **Extensions:**
 - **4a. No matching instructors are found:**
   - 4a1. The system alerts the course admin that no matching instructors are found.
-  - 4a2. The course admin either chooses to UC-INS-invite-instructors: Invite instructors to register an account or chooses to terminate the use case or chooses to return to step 2 of the normal flow.
+  - 4a2. The course admin either chooses to UC-INS-invite-instructors: Invite or add instructors to a course section or chooses to terminate the use case or chooses to return to step 2 of the normal flow.
 
 **Priority:** High
 **Frequency of Use:** 1 user, 3 usages per year.
