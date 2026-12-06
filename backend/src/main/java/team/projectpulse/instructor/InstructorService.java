@@ -174,7 +174,7 @@ public class InstructorService {
      * own; {@code courseId} only goes into the invitation (OI-95).
      *
      * @return five lists of lowercased addresses, in the order first sent: "added", "invited", "alreadyExists"
-     * (already instructors of the course section, 10b), "notAnInstructor" (10c), and "failed" (not emailed, 10a)
+     * (already instructors of the course section, 8b), "notAnInstructor" (8c), and "failed" (not emailed, 8a)
      * @throws team.projectpulse.system.exception.InvalidEmailAddressesException if any entry is not an email address
      * (4a); nothing is then looked up, added or sent
      */
@@ -203,9 +203,9 @@ public class InstructorService {
 
         List<String> addedEmails = new ArrayList<>(); // Instructors added directly, no invitation needed
         List<String> invitedEmails = new ArrayList<>(); // Addresses with no account, emailed an invitation
-        List<String> alreadyExistsEmails = new ArrayList<>(); // Instructors already in the course section (10b)
-        List<String> notAnInstructorEmails = new ArrayList<>(); // Accounts that are not an instructor's (10c)
-        List<String> failedEmails = new ArrayList<>(); // Invited, but the invitation email could not be delivered (10a)
+        List<String> alreadyExistsEmails = new ArrayList<>(); // Instructors already in the course section (8b)
+        List<String> notAnInstructorEmails = new ArrayList<>(); // Accounts that are not an instructor's (8c)
+        List<String> failedEmails = new ArrayList<>(); // Invited, but the invitation email could not be delivered (8a)
 
         for (String email : normalizedEmails) {
             PeerEvaluationUser existingUser = this.userService.findUserByEmail(email).orElse(null);
@@ -227,7 +227,7 @@ public class InstructorService {
                 } else {
                     // An account that is not an instructor's, such as John Smith's student account: neither added
                     // nor invited, and the loop goes on, so the instructors after him still get their place or their
-                    // invitation (10c).
+                    // invitation (8c).
                     notAnInstructorEmails.add(email);
                 }
             } else {
