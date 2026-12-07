@@ -1,5 +1,6 @@
 package team.projectpulse.user.userinvitation;
 
+import team.projectpulse.section.SectionService;
 import team.projectpulse.system.EmailService;
 import team.projectpulse.system.exception.InvalidEmailAddressesException;
 import team.projectpulse.system.exception.InvalidUserInvitationException;
@@ -33,12 +34,14 @@ public class UserInvitationService {
     private final UserInvitationRepository userInvitationRepository;
     private final EmailService emailService;
     private final UserRepository userRepository;
+    private final SectionService sectionService;
 
 
-    public UserInvitationService(UserInvitationRepository userInvitationRepository, EmailService emailService, UserRepository userRepository) {
+    public UserInvitationService(UserInvitationRepository userInvitationRepository, EmailService emailService, UserRepository userRepository, SectionService sectionService) {
         this.userInvitationRepository = userInvitationRepository;
         this.emailService = emailService;
         this.userRepository = userRepository;
+        this.sectionService = sectionService;
     }
 
     /**
@@ -138,11 +141,17 @@ public class UserInvitationService {
      * would strand those links for good. Both want a transaction per address, or a send that runs after the
      * commit, tracked as OI-53.
      *
+     * <p><strong>The course is the course section's own</strong>, never the caller's (OI-95). An invitation stores
+     * both ids and its link carries both, and registration accepts the link only if they match the row, so the two
+     * must belong together. Invited to course section 2, the row and the link say course 1 because course section 2
+     * belongs to course 1, whatever course id a request names.
+     *
      * @return the addresses invited, under "invited"; those whose email could not be sent, under "failed"; and
      * those skipped as already having an account, under "alreadyExists"
      * @throws InvalidEmailAddressesException for a student batch holding an entry that is not an email address
+     * @throws team.projectpulse.system.exception.ObjectNotFoundException if no course section has this id
      */
-    public Map<String, List<String>> sendEmailInvitations(Integer courseId, Integer sectionId, List<String> emails, String role) {
+    public Map<String, List<String>> sendEmailInvitations(Integer sectionId, List<String> emails, String role) {
         List<String> invitedEmails = new ArrayList<>();
         List<String> failedEmails = new ArrayList<>();
         List<String> skippedEmails = new ArrayList<>(); // Reported to the caller under "alreadyExists"
@@ -162,6 +171,8 @@ public class UserInvitationService {
         if ("student".equals(role)) {
             requireWellFormed(trimmedEmails);
         }
+
+        Integer courseId = this.sectionService.findSectionById(sectionId).getCourse().getCourseId();
 
         // Normalized once, here at the edge, rather than compared case-insensitively at every point that touches
         // an address. An email address is case-insensitive to its owner, but in this system it is a person's

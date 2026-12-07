@@ -428,22 +428,36 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
         // Given
         List<String> emails = List.of("l.santos@abc.edu", "m.sharp@abc.edu");
 
-        // Add params to the request
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
-
         String json = this.jsonMapper.writeValueAsString(emails);
 
         // When and then
         // The payload is asserted, not just the envelope: a delivery failure is now reported in "failed" rather
         // than thrown, so without these two lines this test would go green against a completely broken mail path.
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(jsonPath("$.flag").value(true))
                 .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS))
                 .andExpect(jsonPath("$.message").value("Send email invitation successfully"))
                 .andExpect(jsonPath("$.data.invited").value(Matchers.contains("l.santos@abc.edu", "m.sharp@abc.edu")))
                 .andExpect(jsonPath("$.data.failed").isEmpty())
                 .andExpect(jsonPath("$.data.alreadyExists").isEmpty());
+    }
+
+    @Test
+    @DisplayName("A course id sent with the request is ignored; the invitation names the course section's own course")
+    void adminBingyangSendsEmailInvitationsWithAnotherCourseId() throws Exception {
+        // Course section 2 belongs to course 1. Before OI-95 the route took a courseId parameter and stored it, so
+        // courseId=2 here would have paired course section 2 with course 2 and registration would refuse the link.
+        String json = this.jsonMapper.writeValueAsString(List.of("v.gordon@abc.edu"));
+
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").param("courseId", "2").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andExpect(jsonPath("$.data.invited").value(Matchers.contains("v.gordon@abc.edu")));
+
+        assertThat(this.userInvitationRepository.findById("v.gordon@abc.edu"))
+                .hasValueSatisfying(invitation -> {
+                    assertThat(invitation.getCourseId()).isEqualTo(1);
+                    assertThat(invitation.getSectionId()).isEqualTo(2);
+                });
     }
 
     @Test
@@ -457,12 +471,9 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
         // and so proves nothing about the query at all.
         List<String> emails = List.of("J.Smith@abc.edu", "v.gordon@abc.edu");
 
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
-
         String json = this.jsonMapper.writeValueAsString(emails);
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(jsonPath("$.flag").value(true))
                 .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS))
                 .andExpect(jsonPath("$.data.alreadyExists").value(Matchers.contains("j.smith@abc.edu")))
@@ -481,12 +492,9 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
         // One good address and the use case's two bad examples (UC-STU-invite-students 4a)
         List<String> emails = List.of("v.gordon@abc.edu", "john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
 
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
-
         String json = this.jsonMapper.writeValueAsString(emails);
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
@@ -501,10 +509,8 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("A body of null is refused as malformed, not answered with a 500")
     void adminBingyangInvitesWithANullBody() throws Exception {
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content("null").params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content("null").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT));
@@ -536,14 +542,10 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
         // Given
         List<String> emails = List.of("l.santos@abc.edu", "m.sharp@abc.edu");
 
-        // Add params to the request
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
-
         String json = this.jsonMapper.writeValueAsString(emails);
 
         // When and then
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/students/email-invitations").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
                 .andExpect(jsonPath("$.message").value("No permission."));
@@ -579,11 +581,9 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     void adminBingyangInviteOrAddInstructorsWithAStudentAddress() throws Exception {
         // John Smith is a seeded student; f.smith@tcu.edu has no account. Bill is already in both seeded course
         // sections, so adding an instructor is covered by InstructorServiceTest, not here.
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
         String json = this.jsonMapper.writeValueAsString(List.of("j.smith@abc.edu", "f.smith@tcu.edu"));
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(jsonPath("$.flag").value(true))
                 .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS))
                 .andExpect(jsonPath("$.data.notAnInstructor").value(Matchers.contains("j.smith@abc.edu")))
@@ -592,18 +592,18 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.alreadyExists").isEmpty())
                 .andExpect(jsonPath("$.data.failed").isEmpty());
 
-        // The invitation emailed before nothing went wrong is kept, so its link works
-        assertThat(this.userInvitationRepository.findById("f.smith@tcu.edu")).isPresent();
+        // The invitation emailed before nothing went wrong is kept, so its link works, and it names course section
+        // 2's own course (OI-95)
+        assertThat(this.userInvitationRepository.findById("f.smith@tcu.edu"))
+                .hasValueSatisfying(invitation -> assertThat(invitation.getCourseId()).isEqualTo(1));
     }
 
     @Test
     @DisplayName("A malformed entry refuses the whole instructor batch before anything is added or sent (4a)")
     void adminBingyangInviteOrAddInstructorsWithAMalformedEntry() throws Exception {
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
         String json = this.jsonMapper.writeValueAsString(List.of("f.smith@tcu.edu", "john.doe.tcu.edu"));
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
@@ -618,11 +618,9 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("A course admin who does not own the course section cannot invite or add its instructors")
     void adminTimInviteOrAddInstructors() throws Exception {
-        MultiValueMap<String, String> requestParams = new LinkedMultiValueMap<>();
-        requestParams.add("courseId", "1");
         String json = this.jsonMapper.writeValueAsString(List.of("f.smith@tcu.edu"));
 
-        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).params(requestParams).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
+        this.mockMvc.perform(post(this.baseUrl + "/sections/2/instructors/invite-or-add").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
                 .andExpect(jsonPath("$.message").value("No permission."));

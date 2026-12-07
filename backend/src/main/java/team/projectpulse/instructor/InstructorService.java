@@ -165,14 +165,14 @@ public class InstructorService {
      * account and is emailed an invitation; John Smith is a student and is reported, not refused; Tim, an instructor
      * of another course, is added to course section 2 and to its course. An instructor account is an
      * {@link Instructor}, whatever its roles and whether it is enabled. The course is always the course section's
-     * own; {@code courseId} only goes into the invitation (OI-95).
+     * own, and so is the course an invitation names (OI-95).
      *
      * @return five lists of lowercased addresses, in the order first sent: "added", "invited", "alreadyExists"
      * (already instructors of the course section, 8b), "notAnInstructor" (8c), and "failed" (not emailed, 8a)
      * @throws team.projectpulse.system.exception.InvalidEmailAddressesException if any entry is not an email address
      * (4a); nothing is then looked up, added or sent
      */
-    public Map<String, Object> inviteOrAddInstructorsToSection(Integer courseId, Integer sectionId, List<String> emails) {
+    public Map<String, Object> inviteOrAddInstructorsToSection(Integer sectionId, List<String> emails) {
         Section section = this.sectionService.findSectionById(sectionId);
         Course course = section.getCourse();
 
@@ -230,7 +230,7 @@ public class InstructorService {
                 // Branch on what the callee says it invited. An empty "failed" is not the same statement: the
                 // service also skips an address that already has an account, and reporting that as invited would
                 // tell the course admin an email went out when none did.
-                Map<String, List<String>> invitationResult = this.userInvitationService.sendEmailInvitations(courseId, sectionId, List.of(email), "instructor");
+                Map<String, List<String>> invitationResult = this.userInvitationService.sendEmailInvitations(sectionId, List.of(email), "instructor");
                 if (invitationResult.get("invited").contains(email)) {
                     invitedEmails.add(email);
                 } else {
