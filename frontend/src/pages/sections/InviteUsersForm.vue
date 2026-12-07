@@ -103,8 +103,7 @@ import {
   trimEmailAddresses
 } from '@/utils/emailAddress'
 
-const { courseId, sectionId } = defineProps<{
-  courseId: number
+const { sectionId } = defineProps<{
   sectionId: number
 }>()
 
@@ -205,7 +204,6 @@ async function sendInvitations() {
       // The summary is shown for students too, because an address the mail server rejects is reported here
       // rather than failing the whole batch, and the course admin has to see which ones to invite again.
       const response: SendEmailInvitationsResponse = await sendEmailInvitationsToStudents(
-        courseId,
         sectionId,
         entries
       )
@@ -214,7 +212,6 @@ async function sendInvitations() {
       showSummary.value = true
     } else {
       const response: InviteOrAddInstructorsResponse = await inviteOrAddInstructors(
-        courseId,
         sectionId,
         entries
       )

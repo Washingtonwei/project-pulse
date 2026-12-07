@@ -1580,7 +1580,7 @@ Details:
 
 **Related Use Cases:** UC-INS-remove-from-section: Remove an instructor from a course section. UC-INS-assign-instructors: Assign instructors to teams (an instructor must be in the team's course section first).
 **Assumptions:**
-**Open Issues:** OI-95 (the course an invitation names).
+**Open Issues:**
 
 ### **UC-INS-assign-instructors: The course admin assigns instructors to teams**
 

@@ -261,7 +261,6 @@
     <el-dialog title="Invite Users" v-model="inviteUserDialogVisible" width="50%" destroy-on-close>
       <InviteUsersForm
         :sectionId="inviteUserSectionId"
-        :courseId="inviteUserCourseId"
         @close-dialog="closeInviteUsersDialog"
       ></InviteUsersForm>
     </el-dialog>
@@ -676,7 +675,6 @@ async function updateDefaultSection(sectionId: number) {
 const inviteUserDialogVisible = ref(false)
 
 const inviteUserSectionId = ref<number>(NaN) // The section ID for which users are being invited
-const inviteUserCourseId = ref<number>(NaN) // The course ID for which users are being invited
 
 function showInviteUsersDialog(section: Section) {
   if (!isAdmin.value) {
@@ -686,13 +684,11 @@ function showInviteUsersDialog(section: Section) {
 
   inviteUserDialogVisible.value = true
   inviteUserSectionId.value = section.sectionId as number
-  inviteUserCourseId.value = section.courseId as number
 }
 
 function closeInviteUsersDialog() {
   inviteUserDialogVisible.value = false
   inviteUserSectionId.value = NaN
-  inviteUserCourseId.value = NaN
 
   // Reload sections to update instructor list if needed
   loadSections()

@@ -58,20 +58,12 @@ export const setUpActiveWeeks = (sectionId: number, activeWeeks: string[]) => {
 // large course section and still sits under the platform's own request timeout.
 const INVITATION_TIMEOUT_MS = 180_000
 
-export const sendEmailInvitationsToStudents = (
-  courseId: number,
-  sectionId: number,
-  emails: string[]
-) =>
+// Neither invitation call names a course: the server takes it from the course section (OI-95).
+export const sendEmailInvitationsToStudents = (sectionId: number, emails: string[]) =>
   request.post<any, SendEmailInvitationsResponse>(
     `${API.SECTIONS_ENDPOINT}/${sectionId}/students/email-invitations`,
     emails, // This is the request body
-    {
-      params: {
-        courseId
-      },
-      timeout: INVITATION_TIMEOUT_MS
-    }
+    { timeout: INVITATION_TIMEOUT_MS }
   )
 
 export const getPendingInvitations = (sectionId: number) =>
@@ -79,16 +71,11 @@ export const getPendingInvitations = (sectionId: number) =>
     `${API.SECTIONS_ENDPOINT}/${sectionId}/students/pending-invitations`
   )
 
-export const inviteOrAddInstructors = (courseId: number, sectionId: number, emails: string[]) =>
+export const inviteOrAddInstructors = (sectionId: number, emails: string[]) =>
   request.post<any, InviteOrAddInstructorsResponse>(
     `${API.SECTIONS_ENDPOINT}/${sectionId}/instructors/invite-or-add`,
     emails, // This is the request body
-    {
-      params: {
-        courseId
-      },
-      timeout: INVITATION_TIMEOUT_MS
-    }
+    { timeout: INVITATION_TIMEOUT_MS }
   )
 
 export const getInstructors = (sectionId: number) =>

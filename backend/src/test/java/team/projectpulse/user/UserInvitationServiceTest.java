@@ -1,5 +1,8 @@
 package team.projectpulse.user;
 
+import team.projectpulse.course.Course;
+import team.projectpulse.section.Section;
+import team.projectpulse.section.SectionService;
 import team.projectpulse.student.Student;
 import team.projectpulse.system.EmailService;
 import team.projectpulse.system.exception.InvalidEmailAddressesException;
@@ -7,6 +10,7 @@ import team.projectpulse.system.exception.InvalidUserInvitationException;
 import team.projectpulse.user.userinvitation.UserInvitation;
 import team.projectpulse.user.userinvitation.UserInvitationRepository;
 import team.projectpulse.user.userinvitation.UserInvitationService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -41,8 +45,21 @@ class UserInvitationServiceTest {
     private EmailService emailService;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private SectionService sectionService;
     @InjectMocks
     private UserInvitationService userInvitationService;
+
+    @BeforeEach
+    void setUp() {
+        // Course section 2 of course 1, as seeded. Lenient because the validation and listing tests never load it.
+        Course course = new Course();
+        course.setCourseId(1);
+        Section section = new Section();
+        section.setSectionId(2);
+        section.setCourse(course);
+        lenient().when(this.sectionService.findSectionById(2)).thenReturn(section);
+    }
 
     @Test
     void testValidateUserInvitationSuccess() {
@@ -153,7 +170,6 @@ class UserInvitationServiceTest {
     @Test
     void testSendEmailInvitations() {
         // Given
-        Integer courseId = 1;
         Integer sectionId = 2;
         List<String> emails = List.of("v.gordon@abc.edu", "c.hunter@abc.edu", "m.west@abc.edu", "l.santos@abc.edu");
         String role = "student";
@@ -161,7 +177,7 @@ class UserInvitationServiceTest {
         doNothing().when(emailService).sendInvitationEmail(any());
 
         // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(courseId, sectionId, emails, role);
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(sectionId, emails, role);
 
         // Then
         assertThat(result.get("invited")).containsExactlyElementsOf(emails);
@@ -179,7 +195,7 @@ class UserInvitationServiceTest {
         List<String> emails = Arrays.asList("A.Lee@abc.edu", "  ", "a.lee@abc.edu", null);
 
         // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, emails, "student");
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(2, emails, "student");
 
         // Then
         assertThat(result.get("invited")).containsExactly("a.lee@abc.edu");
@@ -203,7 +219,7 @@ class UserInvitationServiceTest {
         for (int i = 0; i < examples.size(); i++) {
             // When
             List<String> entries = Arrays.asList(examples.get(i).split(";", -1));
-            Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, entries, "student");
+            Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(2, entries, "student");
 
             // Then: every address is invited in full, and the trailing ';' leaves no entry behind
             assertThat(result.get("invited")).containsExactlyElementsOf(expected.get(i));
@@ -217,7 +233,7 @@ class UserInvitationServiceTest {
         List<String> emails = List.of("v.gordon@abc.edu", " john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
 
         // When
-        Throwable thrown = catchThrowable(() -> this.userInvitationService.sendEmailInvitations(1, 2, emails, "student"));
+        Throwable thrown = catchThrowable(() -> this.userInvitationService.sendEmailInvitations(2, emails, "student"));
 
         // Then: the refusal names exactly the two bad entries, trimmed but not otherwise changed, in input order
         assertThat(thrown).isInstanceOf(InvalidEmailAddressesException.class)
@@ -225,7 +241,7 @@ class UserInvitationServiceTest {
         assertThat(((InvalidEmailAddressesException) thrown).getAddresses())
                 .containsExactly("john.doe.tcu.edu", "john.doe@tcu.edu f.smith@tcu.edu");
         // And the whole batch was refused before anything ran: not even the good address was looked up, saved or sent
-        verifyNoInteractions(this.userRepository, this.userInvitationRepository, this.emailService);
+        verifyNoInteractions(this.userRepository, this.userInvitationRepository, this.emailService, this.sectionService);
     }
 
     @Test
@@ -239,7 +255,7 @@ class UserInvitationServiceTest {
                 .willReturn(List.of(new Student("j.smith@abc.edu", "John", "Smith", "j.smith@abc.edu", "123456", true, "student")));
 
         // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, emails, "student");
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(2, emails, "student");
 
         // Then
         // The address is normalized on the way in, so the lookup, the stored row and the report all agree
@@ -249,6 +265,21 @@ class UserInvitationServiceTest {
         // Nothing was written or sent for the registered address
         verify(this.userInvitationRepository, times(1)).save(any());
         verify(this.emailService, times(1)).sendInvitationEmail(any());
+    }
+
+    @Test
+    void testSendEmailInvitationsTakesTheCourseFromTheCourseSection() {
+        // Given: course section 2 belongs to course 1 (setUp). The caller names only the course section, so the
+        // invitation and its link cannot pair it with another course, which registration would refuse (OI-95).
+
+        // When
+        this.userInvitationService.sendEmailInvitations(2, List.of("v.gordon@abc.edu"), "student");
+
+        // Then
+        ArgumentCaptor<UserInvitation> saved = ArgumentCaptor.forClass(UserInvitation.class);
+        verify(this.userInvitationRepository).save(saved.capture());
+        assertThat(saved.getValue().getCourseId()).isEqualTo(1);
+        assertThat(saved.getValue().getSectionId()).isEqualTo(2);
     }
 
     @Test
@@ -277,7 +308,7 @@ class UserInvitationServiceTest {
                 .willReturn(Optional.of(new UserInvitation(email, 1, 2, "the-token-already-emailed", "student")));
 
         // When
-        this.userInvitationService.sendEmailInvitations(1, 2, List.of(email), "student");
+        this.userInvitationService.sendEmailInvitations(2, List.of(email), "student");
 
         // Then
         ArgumentCaptor<UserInvitation> saved = ArgumentCaptor.forClass(UserInvitation.class);
@@ -291,7 +322,6 @@ class UserInvitationServiceTest {
         // Given
         // The failure the course admin actually hits: one address the mail server refuses, in the middle of a
         // course section's worth of invitations. Everyone after it must still be invited and emailed.
-        Integer courseId = 1;
         Integer sectionId = 2;
         List<String> emails = List.of("v.gordon@abc.edu", "c.hunter@abc.edu", "m.west@abc.edu", "l.santos@abc.edu");
         String role = "student";
@@ -307,7 +337,7 @@ class UserInvitationServiceTest {
                 .sendInvitationEmail(argThat(invitation -> "c.hunter@abc.edu".equals(invitation.getEmail())));
 
         // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(courseId, sectionId, emails, role);
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(sectionId, emails, role);
 
         // Then
         assertThat(result.get("invited")).containsExactly("v.gordon@abc.edu", "m.west@abc.edu", "l.santos@abc.edu");
@@ -325,7 +355,7 @@ class UserInvitationServiceTest {
         willThrow(new RuntimeException("Failed to send email")).given(this.emailService).sendInvitationEmail(any());
 
         // When
-        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(1, 2, List.of("c.hunter@abc.edu"), "student");
+        Map<String, List<String>> result = this.userInvitationService.sendEmailInvitations(2, List.of("c.hunter@abc.edu"), "student");
 
         // Then: the course admin still gets the address back; the log does not keep it
         assertThat(result.get("failed")).containsExactly("c.hunter@abc.edu");

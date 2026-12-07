@@ -8,6 +8,9 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 @Service
 public class EmailService {
 
@@ -23,6 +26,24 @@ public class EmailService {
         this.javaMailSender = javaMailSender;
     }
 
+    /**
+     * The link an invitation email carries, with its string query values URL-encoded, as any value put into a URL is
+     * (OI-95). In a query string a {@code +} reads as a space, so "f.smith+capstone@tcu.edu" left as typed arrives on
+     * the registration page as "f.smith capstone@tcu.edu", which matches no invitation. Encoded, it travels as
+     * "f.smith%2Bcapstone%40tcu.edu" and the page reads it back exactly. The ids are integers and need no encoding.
+     */
+    String registrationLink(UserInvitation userInvitation) {
+        return this.frontendUrl + "/register?email=" + encode(userInvitation.getEmail())
+                + "&token=" + encode(userInvitation.getToken())
+                + "&courseId=" + userInvitation.getCourseId()
+                + "&sectionId=" + userInvitation.getSectionId()
+                + "&role=" + encode(userInvitation.getRole());
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
     public void sendInvitationEmail(UserInvitation userInvitation) {
         try {
             // Send email to the email address inviting the user to register
@@ -33,7 +54,7 @@ public class EmailService {
             helper.setTo(userInvitation.getEmail());
             helper.setSubject("Invitation to join Project Pulse");
 
-            String registrationLink = this.frontendUrl + "/register?email=" + userInvitation.getEmail() + "&token=" + userInvitation.getToken() + "&courseId=" + userInvitation.getCourseId() + "&sectionId=" + userInvitation.getSectionId() + "&role=" + userInvitation.getRole();
+            String registrationLink = registrationLink(userInvitation);
 
             String htmlContent = "<html>" +
                     "<head>" +
