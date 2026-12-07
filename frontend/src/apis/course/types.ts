@@ -74,9 +74,3 @@ export interface SetDefaultCourseResponse {
   code: number
   message: string
 }
-
-export interface SendEmailInvitationsToInstructorsResponse {
-  flag: boolean
-  code: number
-  message: string
-}
