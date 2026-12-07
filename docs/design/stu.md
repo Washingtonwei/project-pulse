@@ -32,11 +32,11 @@ classDiagram
     }
     class SectionController {
         <<section>>
-        sendEmailInvitationsToStudents(courseId, sectionId, emails)
+        sendEmailInvitationsToStudents(sectionId, emails)
     }
     class UserInvitationService {
         <<user/userinvitation, changed>>
-        sendEmailInvitations(courseId, sectionId, emails, role)
+        sendEmailInvitations(sectionId, emails, role)
         requireWellFormed(entries) new
         createUserInvitation(email, courseId, sectionId, role)
         validateUserInvitation(...)
@@ -97,9 +97,9 @@ sequenceDiagram
         alt Back to edit (step 7)
             CA->>F: returns to step 4, input kept
         else Send
-            F->>C: POST /sections/{sectionId}/students/email-invitations, courseId, addresses
+            F->>C: POST /sections/{sectionId}/students/email-invitations, addresses
             Note over C: SectionOwnershipAuthorizationManager, BR-invitations-admin-only
-            C->>S: sendEmailInvitations(courseId, sectionId, addresses, student)
+            C->>S: sendEmailInvitations(sectionId, addresses, student)
             S->>S: trim, drop blank, requireWellFormed (step 5)
             alt an entry is malformed (4a, the server's check)
                 S-->>C: InvalidEmailAddressesException
@@ -135,7 +135,7 @@ N is the number of distinct addresses left after spaces, empty entries, and repe
 
 | Endpoint or job | Caller (who may) | Request | Success | Errors, by extension |
 |---|---|---|---|---|
-| `POST /sections/{sectionId}/students/email-invitations` (changed) | the course admin who owns the course section (BR-invitations-admin-only) | `courseId` (query), the addresses (body) | 200, `invited`, `failed` (8a), `alreadyExists` (8b) | 4a: 400 `INVALID_ARGUMENT`, message "These addresses are not valid email addresses", data lists every malformed entry (trimmed, as typed); nothing is saved or sent. Not the owner: 403 |
+| `POST /sections/{sectionId}/students/email-invitations` (changed) | the course admin who owns the course section (BR-invitations-admin-only) | the addresses (body); the course is the course section's own (OI-95) | 200, `invited`, `failed` (8a), `alreadyExists` (8b) | 4a: 400 `INVALID_ARGUMENT`, message "These addresses are not valid email addresses", data lists every malformed entry (trimmed, as typed); nothing is saved or sent. Not the owner: 403 |
 
 ## Key decisions
 
@@ -179,4 +179,3 @@ Authorization by the foundation's `SectionOwnershipAuthorizationManager`; mail b
 ## Open questions / risks
 
 - **Each email goes out before its row commits,** so a link clicked mid-batch is refused until the batch ends (OI-53). The format check runs before the loop, so it adds nothing to that window.
-- **`courseId` comes from the caller, and the address is not encoded in the link** (OI-95). The pattern accepts a `+`, which the link would turn into a space; no seeded or TCU address has one.
