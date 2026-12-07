@@ -65,6 +65,7 @@ Work on a branch, never `main`, and **commit in steps a reviewer can read, cut a
 - **A security rule (`SecurityConfiguration`) or a schema migration gets a commit of its own.**
 - **Each commit carries and passes its tests,** run as targeted classes (`-Dtest=...`), not the full suite.
 - **Small target, no trunk?** One commit, no pause (security rules and migrations still alone).
+- **A gap the design does not cover is checked against the sibling features before you propose a fix.** If the build turns up one (for example, a refused save that throws away what the user typed), first read how the features that do the same thing handle it. If they all behave the same way, match them and list the gap under Reviewer focus as one follow-up covering every feature it touches. Propose a fix in this target alone only when it is the odd one out.
 
 Within a commit, build back to front: entity and migration, repository, service (permission checks and the lock, collaboration, and validation hooks), controller; then API client, store, view. Keep to the target: an improvement it does not need (a rename, a tidier method, a convention fixed elsewhere, shared behavior changed for every caller) is listed under Reviewer focus as a follow-up, not made. **Keep the design honest:** if the build forced a change (a class boundary, a table, a flow), revise `design/<area>.md` in place to describe what was built. A contradiction or unsettled decision pauses the build.
 
