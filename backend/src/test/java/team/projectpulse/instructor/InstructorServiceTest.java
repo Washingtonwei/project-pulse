@@ -232,22 +232,6 @@ class InstructorServiceTest {
     }
 
     @Test
-    void testAssignInstructorToSection() {
-        // Given
-        Instructor instructor = new Instructor("elon", "Elon", "Musk", "e.musk@abc.edu", "123456", true, "instructor");
-        instructor.setId(3);
-        given(this.instructorRepository.findById(3)).willReturn(Optional.of(instructor));
-        given(this.sectionService.findSectionById(1)).willReturn(this.section);
-
-        // When
-        this.instructorService.assignInstructorToSection(1, 3);
-
-        // Then
-        assertThat(this.section.getInstructors()).hasSize(3);
-        assertThat(instructor.getSections()).containsExactly(this.section);
-    }
-
-    @Test
     void testRemoveInstructorFromSectionSuccess() {
         // Given
         Instructor bingyang = this.instructors.get(0);

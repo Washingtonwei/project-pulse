@@ -12,18 +12,18 @@ import team.projectpulse.section.SectionSecurityService;
 import java.util.function.Supplier;
 
 /**
- * Guards adding and removing an instructor on a course section, admitting the section's course admin and only when that
+ * Guards removing an instructor from a course section, admitting the course section's course admin and only when that
  * instructor teaches in the same course.
  *
  * <p>Reads {@code sectionId} and {@code instructorId} and delegates to {@link SectionSecurityService}.
  */
 @Component
-public class AssignInstructorToSectionAuthorizationManager implements AuthorizationManager<RequestAuthorizationContext> {
+public class RemoveInstructorFromSectionAuthorizationManager implements AuthorizationManager<RequestAuthorizationContext> {
 
     private final SectionSecurityService sectionSecurityService;
 
 
-    public AssignInstructorToSectionAuthorizationManager(SectionSecurityService sectionSecurityService) {
+    public RemoveInstructorFromSectionAuthorizationManager(SectionSecurityService sectionSecurityService) {
         this.sectionSecurityService = sectionSecurityService;
     }
 

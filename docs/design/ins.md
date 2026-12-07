@@ -168,4 +168,3 @@ Where the code still departs from the use case:
 - **An invitation records the `courseId` the caller sent**, not the course section's course (OI-95), for both roles.
 - **An address with a pending invitation of the other role is re-invited under this one** (OI-107). The invitation is keyed by address, so inviting as an instructor an address that holds a pending student invitation overwrites its role, course and course section, and keeps its token; the same happens the other way round. This redesign does not change it.
 - **Each email goes out before its row commits**, so a link clicked mid-batch is refused until the batch ends (as for students, OI-53).
-- **A route with no handler.** `SecurityConfiguration` has a rule for `POST /courses/{courseId}/instructors/email-invitations` and `apis/course` has `sendEmailInvitationsToInstructors`, but no controller serves the route and no page calls the client; removal is recorded in OI-106.

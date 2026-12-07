@@ -8,8 +8,7 @@ import type {
   FindCourseByIdResponse,
   SearchCourseByCriteriaResponse,
   UpdateCourseResponse,
-  SetDefaultCourseResponse,
-  SendEmailInvitationsToInstructorsResponse
+  SetDefaultCourseResponse
 } from './types'
 
 enum API {
@@ -39,9 +38,3 @@ export const findDefaultCourse = () =>
 
 export const setDefaultCourse = (courseId: number) =>
   request.put<any, SetDefaultCourseResponse>(`${API.COURSES_ENDPOINT}/${courseId}/default`)
-
-export const sendEmailInvitationsToInstructors = (courseId: number, emails: string[]) =>
-  request.post<any, SendEmailInvitationsToInstructorsResponse>(
-    `${API.COURSES_ENDPOINT}/${courseId}/instructors/email-invitations`,
-    emails
-  )
