@@ -153,12 +153,6 @@ public class InstructorService {
     // who may be added or removed belong to Section.addInstructor and Section.removeInstructor; these methods only
     // load, call, and let the transaction save the course section, which owns the section_instructor join table.
 
-    public void assignInstructorToSection(Integer sectionId, Integer instructorId) {
-        Instructor instructor = findInstructorById(instructorId);
-        Section section = this.sectionService.findSectionById(sectionId);
-        section.addInstructor(instructor);
-    }
-
     public void removeInstructorFromSection(Integer sectionId, Integer instructorId) {
         Instructor instructor = findInstructorById(instructorId);
         Section section = this.sectionService.findSectionById(sectionId);

@@ -87,12 +87,6 @@ public class SectionController {
         return new Result(true, StatusCode.SUCCESS, "Assign rubric successfully", null);
     }
 
-    @PutMapping("/{sectionId}/instructors/{instructorId}")
-    public Result assignInstructor(@PathVariable Integer sectionId, @PathVariable Integer instructorId) {
-        this.instructorService.assignInstructorToSection(sectionId, instructorId);
-        return new Result(true, StatusCode.SUCCESS, "Assign instructor successfully", null);
-    }
-
     @GetMapping("/{sectionId}/instructors")
     public Result getInstructors(@PathVariable Integer sectionId) {
         List<Instructor> instructors = this.sectionService.getInstructors(sectionId);

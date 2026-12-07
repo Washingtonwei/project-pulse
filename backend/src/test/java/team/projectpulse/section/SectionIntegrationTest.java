@@ -393,23 +393,6 @@ class SectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-
-    void adminBingyangAssignInstructor() throws Exception {
-        this.mockMvc.perform(put(this.baseUrl + "/sections/1/instructors/2").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
-                .andExpect(jsonPath("$.flag").value(true))
-                .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS))
-                .andExpect(jsonPath("$.message").value("Assign instructor successfully"));
-    }
-
-    @Test
-    void adminTimAssignInstructor() throws Exception {
-        this.mockMvc.perform(put(this.baseUrl + "/sections/3/instructors/2").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminTimToken))
-                .andExpect(jsonPath("$.flag").value(false))
-                .andExpect(jsonPath("$.code").value(StatusCode.FORBIDDEN))
-                .andExpect(jsonPath("$.message").value("No permission."));
-    }
-
-    @Test
     void adminBingyangRemoveInstructor() throws Exception {
         this.mockMvc.perform(delete(this.baseUrl + "/sections/2/instructors/1").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.adminBingyangToken))
                 .andExpect(jsonPath("$.flag").value(true))
