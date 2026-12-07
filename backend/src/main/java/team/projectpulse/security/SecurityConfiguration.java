@@ -76,7 +76,7 @@ public class SecurityConfiguration {
 
     private final AssignRubricToSectionAuthorizationManager assignRubricToSectionAuthorizationManager;
 
-    private final AssignInstructorToSectionAuthorizationManager assignInstructorToSectionAuthorizationManager;
+    private final RemoveInstructorFromSectionAuthorizationManager removeInstructorFromSectionAuthorizationManager;
 
     private final TeamMembershipAuthorizationManager teamMembershipAuthorizationManager;
 
@@ -101,7 +101,7 @@ public class SecurityConfiguration {
     private final StudentDeletionAuthorizationManager studentDeletionAuthorizationManager;
 
 
-    public SecurityConfiguration(CustomBasicAuthenticationEntryPoint customBasicAuthenticationEntryPoint, CustomBearerTokenAuthenticationEntryPoint customBearerTokenAuthenticationEntryPoint, CustomBearerTokenAccessDeniedHandler customBearerTokenAccessDeniedHandler, UserOwnershipAuthorizationManager userOwnershipAuthorizationManager, CourseOwnershipAuthorizationManager courseOwnershipAuthorizationManager, CourseMembershipAuthorizationManager courseMembershipAuthorizationManager, CriterionOwnershipAuthorizationManager criterionOwnershipAuthorizationManager, RubricOwnershipAuthorizationManager rubricOwnershipAuthorizationManager, CriterionMembershipAuthorizationManager criterionMembershipAuthorizationManager, RubricMembershipAuthorizationManager rubricMembershipAuthorizationManager, AssignCriterionToRubricAuthorizationManager assignCriterionToRubricAuthorizationManager, SectionMembershipAuthorizationManager sectionMembershipAuthorizationManager, SectionOwnershipAuthorizationManager sectionOwnershipAuthorizationManager, AssignRubricToSectionAuthorizationManager assignRubricToSectionAuthorizationManager, AssignInstructorToSectionAuthorizationManager assignInstructorToSectionAuthorizationManager, TeamMembershipAuthorizationManager teamMembershipAuthorizationManager, TeamOwnershipAuthorizationManager teamOwnershipAuthorizationManager, AssignStudentToTeamAuthorizationManager assignStudentToTeamAuthorizationManager, AssignInstructorToTeamAuthorizationManager assignInstructorToTeamAuthorizationManager, TransferTeamAuthorizationManager transferTeamAuthorizationManager, ActivityOwnershipAuthorizationManager activityOwnershipAuthorizationManager, ActivityMembershipAuthorizationManager activityMembershipAuthorizationManager, EvaluationOwnershipAuthorizationManager evaluationOwnershipAuthorizationManager, SectionInstructorAuthorizationManager sectionInstructorAuthorizationManager, StudentInstructorAuthorizationManager studentInstructorAuthorizationManager, StudentDeletionAuthorizationManager studentDeletionAuthorizationManager) throws NoSuchAlgorithmException {
+    public SecurityConfiguration(CustomBasicAuthenticationEntryPoint customBasicAuthenticationEntryPoint, CustomBearerTokenAuthenticationEntryPoint customBearerTokenAuthenticationEntryPoint, CustomBearerTokenAccessDeniedHandler customBearerTokenAccessDeniedHandler, UserOwnershipAuthorizationManager userOwnershipAuthorizationManager, CourseOwnershipAuthorizationManager courseOwnershipAuthorizationManager, CourseMembershipAuthorizationManager courseMembershipAuthorizationManager, CriterionOwnershipAuthorizationManager criterionOwnershipAuthorizationManager, RubricOwnershipAuthorizationManager rubricOwnershipAuthorizationManager, CriterionMembershipAuthorizationManager criterionMembershipAuthorizationManager, RubricMembershipAuthorizationManager rubricMembershipAuthorizationManager, AssignCriterionToRubricAuthorizationManager assignCriterionToRubricAuthorizationManager, SectionMembershipAuthorizationManager sectionMembershipAuthorizationManager, SectionOwnershipAuthorizationManager sectionOwnershipAuthorizationManager, AssignRubricToSectionAuthorizationManager assignRubricToSectionAuthorizationManager, RemoveInstructorFromSectionAuthorizationManager removeInstructorFromSectionAuthorizationManager, TeamMembershipAuthorizationManager teamMembershipAuthorizationManager, TeamOwnershipAuthorizationManager teamOwnershipAuthorizationManager, AssignStudentToTeamAuthorizationManager assignStudentToTeamAuthorizationManager, AssignInstructorToTeamAuthorizationManager assignInstructorToTeamAuthorizationManager, TransferTeamAuthorizationManager transferTeamAuthorizationManager, ActivityOwnershipAuthorizationManager activityOwnershipAuthorizationManager, ActivityMembershipAuthorizationManager activityMembershipAuthorizationManager, EvaluationOwnershipAuthorizationManager evaluationOwnershipAuthorizationManager, SectionInstructorAuthorizationManager sectionInstructorAuthorizationManager, StudentInstructorAuthorizationManager studentInstructorAuthorizationManager, StudentDeletionAuthorizationManager studentDeletionAuthorizationManager) throws NoSuchAlgorithmException {
         this.customBasicAuthenticationEntryPoint = customBasicAuthenticationEntryPoint;
         this.customBearerTokenAuthenticationEntryPoint = customBearerTokenAuthenticationEntryPoint;
         this.customBearerTokenAccessDeniedHandler = customBearerTokenAccessDeniedHandler;
@@ -116,7 +116,7 @@ public class SecurityConfiguration {
         this.sectionMembershipAuthorizationManager = sectionMembershipAuthorizationManager;
         this.sectionOwnershipAuthorizationManager = sectionOwnershipAuthorizationManager;
         this.assignRubricToSectionAuthorizationManager = assignRubricToSectionAuthorizationManager;
-        this.assignInstructorToSectionAuthorizationManager = assignInstructorToSectionAuthorizationManager;
+        this.removeInstructorFromSectionAuthorizationManager = removeInstructorFromSectionAuthorizationManager;
         this.teamMembershipAuthorizationManager = teamMembershipAuthorizationManager;
         this.teamOwnershipAuthorizationManager = teamOwnershipAuthorizationManager;
         this.assignStudentToTeamAuthorizationManager = assignStudentToTeamAuthorizationManager;
@@ -147,7 +147,6 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, this.baseUrl + "/courses/{courseId}").access(this.courseMembershipAuthorizationManager)
                         .requestMatchers(HttpMethod.PUT, this.baseUrl + "/courses/{courseId}").access(this.courseOwnershipAuthorizationManager)
                         .requestMatchers(HttpMethod.DELETE, this.baseUrl + "/courses/{courseId}").access(this.courseOwnershipAuthorizationManager)
-                        .requestMatchers(HttpMethod.POST, this.baseUrl + "/courses/{courseId}/instructors/email-invitations").access(this.courseOwnershipAuthorizationManager)
 
                         // Security rules for the /criteria/** endpoint.
                         .requestMatchers(HttpMethod.POST, this.baseUrl + "/criteria/search").hasAuthority("ROLE_instructor")
@@ -172,8 +171,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.DELETE, this.baseUrl + "/sections/{sectionId}").access(this.sectionOwnershipAuthorizationManager)
                         .requestMatchers(HttpMethod.POST, this.baseUrl + "/sections/{sectionId}/weeks").access(this.sectionOwnershipAuthorizationManager)
                         .requestMatchers(HttpMethod.PUT, this.baseUrl + "/sections/{sectionId}/rubrics/{rubricId}").access(this.assignRubricToSectionAuthorizationManager)
-                        .requestMatchers(HttpMethod.PUT, this.baseUrl + "/sections/{sectionId}/instructors/{instructorId}").access(this.assignInstructorToSectionAuthorizationManager)
-                        .requestMatchers(HttpMethod.DELETE, this.baseUrl + "/sections/{sectionId}/instructors/{instructorId}").access(this.assignInstructorToSectionAuthorizationManager)
+                        .requestMatchers(HttpMethod.DELETE, this.baseUrl + "/sections/{sectionId}/instructors/{instructorId}").access(this.removeInstructorFromSectionAuthorizationManager)
                         .requestMatchers(HttpMethod.GET, this.baseUrl + "/sections/{sectionId}/instructors").access(this.sectionOwnershipAuthorizationManager)
                         .requestMatchers(HttpMethod.POST, this.baseUrl + "/sections/{sectionId}/students/email-invitations").access(this.sectionOwnershipAuthorizationManager)
                         .requestMatchers(HttpMethod.GET, this.baseUrl + "/sections/{sectionId}/students/pending-invitations").access(this.sectionOwnershipAuthorizationManager)
