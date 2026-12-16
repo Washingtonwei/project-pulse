@@ -3092,8 +3092,8 @@ The student shall be able to cancel the use case at any time prior to submitting
 - **4a. document section already locked by another team member**
   - 4a1. The system alerts the student that another team member is currently editing this document section and does not grant the lock.
   - 4a2. The student either chooses to select a different document section (returns to step 3) or chooses to terminate the use case.
-- **6a. The student tries to navigate away from the document section with unsaved changes**
-  - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave until the student chooses.
+- **6a. The student finishes editing, or tries to navigate away from the document section, with unsaved changes**
+  - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave or release the lock until the student chooses. If the student no longer holds the lock (for example, it expired: extension 9a), a save would be refused, so the system offers only to abandon or to stay.
   - 6a2. The student either chooses to save (continues at step 9, and leaves after step 11), chooses to abandon (the system discards the unsaved document section content, releases the lock on the document section, and ends the use case; requirement artifacts she already added, changed, removed, or reordered stay as stored), or chooses to stay (returns to step 6).
 - **6b. Another team member changed the order of the list-type document section's requirement artifacts after the student loaded it**
   - 6b1. The system refuses the student's reorder, informs her that the list was changed by someone else, and displays the list's current order.
@@ -3365,8 +3365,8 @@ The student shall be able to cancel the use case at any time prior to submitting
 - **4a. use case already locked by another team member**
   - 4a1. The system alerts the student that another team member is currently editing this use case and does not grant the lock.
   - 4a2. The student either waits and returns to step 3 of the normal flow or chooses to terminate the use case.
-- **6a. The student tries to navigate away from the use case with unsaved changes**
-  - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave until the student chooses.
+- **6a. The student finishes editing, or tries to navigate away from the use case, with unsaved changes**
+  - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave or release the lock until the student chooses. If the student no longer holds the lock (for example, it expired: extension 11a), a save would be refused, so the system offers only to abandon or to stay.
   - 6a2. The student either chooses to save (continues at step 7, and leaves after step 13), chooses to abandon (the system discards the unsaved changes, releases the lock on the use case, and ends the use case), or chooses to stay (returns to step 6).
 - **6b. The student wants to reword a precondition or postcondition already saved in this use case**
   - 6b1. The system displays the condition read-only and lists the other use cases that reference it, if any (BR-shared-condition-wording).
