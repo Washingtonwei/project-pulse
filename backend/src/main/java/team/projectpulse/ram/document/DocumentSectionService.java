@@ -79,9 +79,9 @@ public class DocumentSectionService {
         }
 
         if (sectionLock.isLocked(now)) {
-            // already locked by the same user, then extend the lock
+            // The holder asking again (a second tab, or a retry after a lost reply) gets the same lock back, its expiry
+            // unchanged: only a save renews a lock (BR-lock-expiry).
             if (sectionLock.getLockedBy() != null && sectionLock.getLockedBy().getId().equals(currentUserId)) {
-                sectionLock.extend(expiresAt, now);
                 return sectionLock;
             }
 
@@ -94,8 +94,20 @@ public class DocumentSectionService {
         return sectionLock;
     }
 
+    /**
+     * Releases the document section lock. The holder or an instructor may release a held lock. Releasing a lock no one
+     * holds (never taken, already released, or expired, which {@link #findSectionLock} has just cleared) succeeds and
+     * changes nothing, so an editor releasing the lock as its student leaves never meets a refusal because the lock
+     * expired a moment before.
+     *
+     * @throws SectionUnlockNotAllowedException (403) if the caller is a student and someone else holds the lock
+     */
     public void unlockSection(Integer teamId, Long documentId, Long documentSectionId) {
         DocumentSectionLock sectionLock = findSectionLock(teamId, documentId, documentSectionId);
+
+        if (!sectionLock.isLocked(Instant.now())) {
+            return;
+        }
 
         Integer currentUserId = this.userUtils.getUserId();
 
@@ -122,7 +134,8 @@ public class DocumentSectionService {
      * @throws ObjectNotFoundException       if the document section is not in this team's document
      * @throws VersionRequiredException      (400) if no version is given
      * @throws OptimisticLockException       (409) if {@code expectedVersion} is stale
-     * @throws SectionLockRequiredException  (409) if no one holds the lock
+     * @throws SectionLockRequiredException  (409) if no one holds the lock, for example because the caller's lock
+     *                                       expired
      * @throws SectionAlreadyLockedException (423) if someone else holds it
      */
     public DocumentSection updateDocumentSectionContent(Integer teamId, Long documentId, Long documentSectionId, DocumentSection update, Integer expectedVersion) {
@@ -140,7 +153,7 @@ public class DocumentSectionService {
         Integer currentUserId = this.userUtils.getUserId();
 
         if (!lock.isLocked(now)) {
-            throw new SectionLockRequiredException("You must first lock this document section before updating its content.");
+            throw new SectionLockRequiredException("You don't hold the lock on this section (it may have expired), so your changes were not saved. Copy them, then lock it again.");
         }
 
         Integer ownerId = lock.getLockedBy() != null ? lock.getLockedBy().getId() : null;
@@ -153,6 +166,11 @@ public class DocumentSectionService {
         // save that changes nothing stores nothing and leaves the version as it is, so nothing can be lost. (Taking or
         // releasing the lock does not raise it: DocumentSectionLock is a separate entity with its own version.)
         oldDocumentSection.setContent(update.getContent());
+
+        // Every check has passed, so the save renews the caller's lock (step 9, BR-lock-expiry), even when the content is
+        // unchanged: a student may click Save just to keep her lock. Taken at 3:00 and saved at 3:10, the lock now ends
+        // at 3:25. The reply carries it, so the editor shows the new expiry.
+        lock.renew(now.plus(defaultLockTtl), now);
         return this.documentSectionRepository.save(oldDocumentSection);
     }
 

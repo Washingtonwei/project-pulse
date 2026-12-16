@@ -24,10 +24,13 @@ import team.projectpulse.ram.requirement.ArtifactLinkRepository;
 import team.projectpulse.ram.requirement.ArtifactLinkType;
 import team.projectpulse.system.StatusCode;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -1839,6 +1842,143 @@ class UseCaseControllerTest extends AbstractIntegrationTest {
             return payload;
         }
         return payload.substring(0, lastBrace) + ",\n                     \"version\": " + version + "\n                 }";
+    }
+
+    // ---- Lock renewal on save and release on leaving (docs/design/doc.md, Tests) ----
+    // Use case 3, UC-create-use-case, is team 1's and starts unlocked. A test moves a lock's expiry by a JPQL update, so
+    // no clock needs injecting.
+
+    private static final String NOT_LOCKED_MESSAGE = "You don't hold the lock on this use case (it may have expired), so your changes were not saved. Copy them, then lock it again.";
+
+    @Test
+    void updateUseCase_RenewsTheLock() throws Exception {
+        // John's lock ends 1 minute from now; his save moves it to about 15 minutes from now (step 11).
+        lockUseCase(1, 3, this.studentJohnToken);
+        setUseCaseLockExpiry(3, Instant.now().plus(Duration.ofMinutes(1)));
+        JSONObject payload = fetchUseCase(1, 3, this.studentJohnToken);
+        payload.put("trigger", "Renewed by this save.");
+
+        JSONObject saved = putUseCase(payload, this.studentJohnToken);
+
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        Instant replied = Instant.parse(saved.getJSONObject("data").getJSONObject("lock").getString("expiresAt"));
+        assertThat(replied).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+        assertThat(useCaseLockExpiry(3)).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void updateUseCase_Unchanged_RenewsTheLock() throws Exception {
+        // Resending the stored use case changes nothing but still renews, so Save works as "keep my lock".
+        lockUseCase(1, 3, this.studentJohnToken);
+        setUseCaseLockExpiry(3, Instant.now().plus(Duration.ofMinutes(1)));
+
+        JSONObject saved = putUseCase(fetchUseCase(1, 3, this.studentJohnToken), this.studentJohnToken);
+
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        assertThat(useCaseLockExpiry(3)).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void updateUseCase_Refused_DoesNotRenew() throws Exception {
+        // A stale version, and a key another artifact holds (the check 11b repeats at save), are both refused after
+        // the lock check passed; neither renews, and John still holds his lock.
+        String heldKey = postUseCase(minimalUseCase(1L, new JSONArray()), this.studentJohnToken).getJSONObject("data").getString("artifactKey");
+        lockUseCase(1, 3, this.studentJohnToken);
+        Instant before = Instant.now().plus(Duration.ofMinutes(1));
+        setUseCaseLockExpiry(3, before);
+
+        JSONObject stale = fetchUseCase(1, 3, this.studentJohnToken);
+        stale.put("version", stale.getInt("version") - 1);
+        JSONObject heldKeyRename = fetchUseCase(1, 3, this.studentJohnToken).put("artifactKey", heldKey);
+
+        for (JSONObject payload : List.of(stale, heldKeyRename)) {
+            JSONObject refused = putUseCase(payload, this.studentJohnToken);
+            assertThat(refused.getBoolean("flag")).as(refused.toString()).isFalse();
+            assertThat(useCaseLockExpiry(3)).isCloseTo(before, within(Duration.ofMillis(1)));
+        }
+        assertThat(fetchLock(1, 3).getBoolean("locked")).isTrue();
+    }
+
+    @Test
+    void updateUseCase_ExpiredLock_RefusedAsNotLocked() throws Exception {
+        // Extension 11a: John's lock ended a minute ago; his save is refused and nothing of the use case changes.
+        lockUseCase(1, 3, this.studentJohnToken);
+        JSONObject before = fetchUseCase(1, 3, this.studentJohnToken);
+        setUseCaseLockExpiry(3, Instant.now().minus(Duration.ofMinutes(1)));
+
+        JSONObject refused = putUseCase(new JSONObject(before.toString()).put("trigger", "Typed after the lock expired."), this.studentJohnToken);
+
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.CONFLICT);
+        assertThat(refused.getString("message")).isEqualTo(NOT_LOCKED_MESSAGE);
+        JSONObject after = fetchUseCase(1, 3, this.studentJohnToken);
+        assertThat(after.getInt("version")).isEqualTo(before.getInt("version"));
+        assertThat(after.optString("trigger")).isEqualTo(before.optString("trigger"));
+    }
+
+    @Test
+    void lockUseCase_ExpiredLockTakenByTeammate_FormerHolderSaveIsLocked() throws Exception {
+        lockUseCase(1, 3, this.studentJohnToken);
+        JSONObject payload = fetchUseCase(1, 3, this.studentJohnToken);
+        setUseCaseLockExpiry(3, Instant.now().minus(Duration.ofMinutes(1)));
+
+        lockUseCase(1, 3, this.studentEricToken);
+        JSONObject refused = putUseCase(payload, this.studentJohnToken);
+
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.LOCKED);
+    }
+
+    @Test
+    void lockUseCase_AskedAgainByHolder_ExpiryUnchanged() throws Exception {
+        lockUseCase(1, 3, this.studentJohnToken);
+        Instant before = Instant.now().plus(Duration.ofMinutes(1));
+        setUseCaseLockExpiry(3, before);
+
+        lockUseCase(1, 3, this.studentJohnToken);
+
+        assertThat(useCaseLockExpiry(3)).isCloseTo(before, within(Duration.ofMillis(1)));
+    }
+
+    @Test
+    void unlockUseCase_NoOneHoldsIt_Succeeds() throws Exception {
+        // Never locked, then locked by John and expired: Eric's release of either changes nothing.
+        for (boolean expiredFirst : new boolean[]{false, true}) {
+            if (expiredFirst) {
+                lockUseCase(1, 3, this.studentJohnToken);
+                setUseCaseLockExpiry(3, Instant.now().minus(Duration.ofMinutes(1)));
+            }
+            this.mockMvc.perform(delete(this.baseUrl + "/teams/1/use-cases/3/lock")
+                            .accept(MediaType.APPLICATION_JSON)
+                            .header(HttpHeaders.AUTHORIZATION, this.studentEricToken))
+                    .andExpect(jsonPath("$.flag").value(true))
+                    .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS));
+        }
+        assertThat(fetchLock(1, 3).getBoolean("locked")).isFalse();
+    }
+
+    /** Moves the expiry of use case {@code useCaseId}'s lock, then clears the context so requests reread it. */
+    private void setUseCaseLockExpiry(long useCaseId, Instant expiresAt) {
+        this.entityManager.flush();
+        this.entityManager.createQuery("update UseCaseLock l set l.expiresAt = :expiresAt where l.useCase.id = :id")
+                .setParameter("expiresAt", expiresAt).setParameter("id", useCaseId).executeUpdate();
+        this.entityManager.clear();
+    }
+
+    /** The stored expiry of use case {@code useCaseId}'s lock, read after a flush. */
+    private Instant useCaseLockExpiry(long useCaseId) {
+        this.entityManager.flush();
+        this.entityManager.clear();
+        return this.entityManager.createQuery("select l.expiresAt from UseCaseLock l where l.useCase.id = :id", Instant.class)
+                .setParameter("id", useCaseId).getSingleResult();
+    }
+
+    private JSONObject putUseCase(JSONObject payload, String token) throws Exception {
+        MvcResult result = this.mockMvc.perform(put(this.baseUrl + "/teams/1/use-cases/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(TestKeys.fillUseCaseKeys(payload, "UC-create-use-case").toString())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, token))
+                .andReturn();
+        return new JSONObject(result.getResponse().getContentAsString());
     }
 
 }

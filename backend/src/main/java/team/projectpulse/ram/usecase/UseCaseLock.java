@@ -55,15 +55,20 @@ public class UseCaseLock {
         this.reason = reason;
     }
 
-    public void extend(Instant newExpiresAt, Instant now) {
+    /**
+     * Renews the lock to {@code newExpiresAt}, which a save by its holder does (UC-DOC-edit-use-case step 11,
+     * BR-lock-expiry). For example, a lock taken at 3:00 that ends at 3:15, renewed by a save at 3:10, ends at 3:25.
+     * The holder, the time it was taken and the reason stay as they are.
+     */
+    public void renew(Instant newExpiresAt, Instant now) {
         if (lockedAt == null) {
-            throw new IllegalStateException("Cannot extend: use case is not locked.");
+            throw new IllegalStateException("Cannot renew: use case is not locked.");
         }
         if (expiresAt == null) {
-            throw new IllegalStateException("Cannot extend: lock is manual (no expiresAt).");
+            throw new IllegalStateException("Cannot renew: lock is manual (no expiresAt).");
         }
         if (isExpired(now)) {
-            throw new IllegalStateException("Cannot extend: lock has already expired.");
+            throw new IllegalStateException("Cannot renew: lock has already expired.");
         }
         if (newExpiresAt == null || !newExpiresAt.isAfter(now)) {
             throw new IllegalArgumentException("newExpiresAt must be in the future.");
