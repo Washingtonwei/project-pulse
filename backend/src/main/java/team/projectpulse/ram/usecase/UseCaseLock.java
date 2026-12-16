@@ -15,8 +15,11 @@ public class UseCaseLock {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Exactly one lock per use case
+    // Exactly one lock per use case. The column is named to match V3__use_case_lock.sql: left unnamed, Hibernate
+    // derives use_case_artifact_id (field name + UseCase's shared key column artifact_id), which exists only in a
+    // dev schema Hibernate builds itself, so every lock insert failed on Flyway-built staging.
     @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "use_case_id")
     private UseCase useCase;
 
     @ManyToOne
