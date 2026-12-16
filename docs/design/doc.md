@@ -1,13 +1,13 @@
 # Requirement Documents (DOC) Design
 
-> Realizes: UC-DOC-create-use-case, UC-DOC-edit-use-case, UC-DOC-view-use-case (the template's text fields and business rules), and UC-ART-create-artifact's actor and business rule entry points (extensions 3a, 3b, 6c and 6d), and the artifact keys of a use case and its new conditions
+> Realizes: UC-DOC-create-use-case, UC-DOC-edit-use-case, UC-DOC-view-use-case (the template's text fields and business rules), and UC-ART-create-artifact's actor and business rule entry points (extensions 3a, 3b, 6c and 6d), and the artifact keys of a use case and its new conditions; UC-DOC-edit-document's save of a document section's content, and the document section lock
 > Depends on: BR-artifact-key-unique, BR-use-case-actor-types, BR-use-case-business-rules, BR-link-constraints, BR-artifact-home, BR-review-lock, BR-deletion-integrity, MNT-feature-locality, BR-use-case-condition-shared, BR-shared-condition-wording, BR-team-scoped-access, BR-edit-lock-required, BR-lock-expiry, FR-HIS-authorship-metadata, OI-27, OI-46 (request-body ids), OI-51 (optimistic locking), OI-76, OI-77, OI-78
 > See: [use cases](../requirements/use-cases.md#requirement-documents), [architectural-design.md](architectural-design.md#domain--aggregate-model) (Domain & aggregate model, Transactions & consistency, Authorization)
-> History: the step tree was written up after the code was built (2026-11-13). The rest of create and edit, including the actor rules and the shared conditions, was designed through `/design` on 2026-11-14; where this doc describes code that already existed, it records the design as built. On 2026-11-15 rewording a condition through a use case was removed altogether (BR-shared-condition-wording), so a condition entry is now only linked or created; rewording a condition for every use case waits on OI-72. On 2026-11-20 the actors moved from `UseCase` fields to `PRIMARY_ACTOR` and `SECONDARY_ACTOR` artifact links (spec PR #149, built in #151). On 2026-11-21 the use case gained Frequency of Use, Associated Information, Assumptions and Open Issues, and its business rules as `CONSTRAINS` links (spec PR #155, design PR #156); built on 2026-11-21. On 2026-11-24 the use case and each new condition took a key the student chooses (spec PR #164), and the condition prefixes returned to `PRE` and `POST`.
+> History: the step tree was written up after the code was built (2026-11-13). The rest of create and edit, including the actor rules and the shared conditions, was designed through `/design` on 2026-11-14; where this doc describes code that already existed, it records the design as built. On 2026-11-15 rewording a condition through a use case was removed altogether (BR-shared-condition-wording), so a condition entry is now only linked or created; rewording a condition for every use case waits on OI-72. On 2026-11-20 the actors moved from `UseCase` fields to `PRIMARY_ACTOR` and `SECONDARY_ACTOR` artifact links (spec PR #149, built in #151). On 2026-11-21 the use case gained Frequency of Use, Associated Information, Assumptions and Open Issues, and its business rules as `CONSTRAINS` links (spec PR #155, design PR #156); built on 2026-11-21. On 2026-11-24 the use case and each new condition took a key the student chooses (spec PR #164), and the condition prefixes returned to `PRE` and `POST`. On 2026-12-16 the save of a document section's content and the document section lock, built before the design gate, were written up as built.
 
 ## Scope
 
-This doc is the DOC area's design-of-record. It covers creating, editing and viewing a use case: the stored aggregate, its actors, its business rules, its template text fields, its shared and ordered preconditions and postconditions, its ordered step tree, the use case lock, the version check, and the API the use case editor calls. Rewording a condition for every use case ("Edit for all", extension 6b2) is not designed yet; see Open questions. The section-based documents, document-section locking and the Use Cases document were built before the design gate existed and are not written up here yet. Add them as sections of this same doc when they are next designed, rather than starting a second file.
+This doc is the DOC area's design-of-record. It covers creating, editing and viewing a use case: the stored aggregate, its actors, its business rules, its template text fields, its shared and ordered preconditions and postconditions, its ordered step tree, the use case lock, the version check, and the API the use case editor calls. Rewording a condition for every use case ("Edit for all", extension 6b2) is not designed yet; see Open questions. Of the section-based documents, only the save of a document section's content and the document section lock are written up, as built (see [UC-DOC-edit-document: saving a document section](#uc-doc-edit-document-saving-a-document-section)); viewing them, their list-type document sections and the Use Cases document were built before the design gate existed and are not written up here yet. Add them as sections of this same doc when they are next designed, rather than starting a second file.
 
 This doc is also the **API contract of record** for these routes. The older SwaggerHub definition is not kept in step with it.
 
@@ -134,6 +134,17 @@ classDiagram
     UseCase ..> OwnedChildren
     UseCaseMainStep ..> OwnedChildren
     UseCaseExtension ..> OwnedChildren
+    class DocumentSectionService {
+        +updateDocumentSectionContent(teamId, documentId, documentSectionId, update, expectedVersion)
+        +findSectionLock / lockSection / unlockSection
+    }
+    class DocumentSection
+    class DocumentSectionLock {
+        +lock / extend / unlock
+        +isLocked(now) / isExpired(now)
+    }
+    DocumentSectionService --> DocumentSection
+    DocumentSection "1" *-- "1" DocumentSectionLock : lock
 ```
 
 - [`UseCaseController`](../../backend/src/main/java/team/projectpulse/ram/usecase/UseCaseController.java): builds a `UseCaseReferences` from the DTO and passes it to the service with the converted use case. It puts each use case's other-use-case lists (`otherUseCasesReferencing`) into the response. It holds no logic.
@@ -147,6 +158,7 @@ classDiagram
 - `reviseFrom`: copies a submitted child's fields onto the paired managed child, then revises that child's own list. Package-private, because only the level above calls it.
 - `copyOf`: a deep copy without any id, at every level. Used for unpaired children and for every child on create.
 - [`UseCaseLock`](../../backend/src/main/java/team/projectpulse/ram/usecase/UseCaseLock.java): its own entity and its own `@Version`, created on first use by `initLockIfMissing`.
+- [`DocumentSectionService`](../../backend/src/main/java/team/projectpulse/ram/document/DocumentSectionService.java) and [`DocumentSectionLock`](../../backend/src/main/java/team/projectpulse/ram/document/DocumentSectionLock.java): the save of a document section's content and its lock, one lock row per document section; see [UC-DOC-edit-document: saving a document section](#uc-doc-edit-document-saving-a-document-section).
 - [`RequirementArtifactType`](../../backend/src/main/java/team/projectpulse/ram/requirement/RequirementArtifactType.java) gains `EXTERNAL_SYSTEM`, and [`ArtifactKeyPrefix`](../../backend/src/main/java/team/projectpulse/ram/requirement/ArtifactKeyPrefix.java) maps it to `SYS`, `PRECONDITION` to `PRC` and `POSTCONDITION` to `PSC` (they were `PRE` and `POST`).
 - [`RequirementArtifactCreateDialog.vue`](../../frontend/src/components/RequirementArtifactCreateDialog.vue) (new): a create-only dialog for UC-ART-create-artifact (props `teamId`, `types`, `initialTitle`, and `excludeIds`, which the secondary picker sets to the primary actor so the duplicate warning never offers it; emits `created` and `chosen`), holding the type choice (hidden for one type), title, content, the duplicate check and its warning. The actor pickers use it, and so does the business rule picker, with `types` `['BUSINESS_RULE']`. `RamDocumentEditor.vue` keeps its own create and edit dialog for now.
 - Frontend: [`RamUseCases.vue`](../../frontend/src/pages/ram/RamUseCases.vue) offers only stakeholders and external systems in the actor pickers, and leaves the chosen primary actor out of the secondary picker (BR-use-case-actor-types; the server's 400 is the backstop), and [`types.ts`](../../frontend/src/apis/ram/types.ts) lists `EXTERNAL_SYSTEM`, so a student can create one in any LIST document section, as stakeholders are created today. Both condition lists are one component, [`UseCaseConditionList.vue`](../../frontend/src/components/UseCaseConditionList.vue), and the page sends only each condition's `id` and wording. Each condition row has three parts:
@@ -434,6 +446,38 @@ stateDiagram-v2
 
 The TTL is `ram.lock.default-lock-ttl` (15 minutes by default). Expiry is lazy: nothing runs on a timer, and every read of the lock clears an expired one first. A save does not extend the lock; the editor extends it by sending `PUT lock` again.
 
+### UC-DOC-edit-document: saving a document section
+
+Recorded as built. The document section lock is the use case lock's twin: the same states as [the use case lock](#uc-doc-edit-use-case-the-use-case-lock), the same TTL and lazy expiry, in its own `DocumentSectionLock` entity with its own `@Version`.
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant E as RamDocumentEditor.vue
+    participant Svc as DocumentSectionService
+    S->>E: Lock (step 4)
+    E->>Svc: GET the document section, to load its latest content
+    E->>Svc: PUT lock
+    Svc-->>E: the lock until now + TTL (the holder asking again extends it)
+    S->>E: Save (steps 8 and 9)
+    E->>Svc: PUT content and version
+    Svc->>Svc: version check, then lock check (409 not locked, 423 someone else)
+    Svc-->>E: the document section, its lock unchanged
+    S->>E: Unlock (steps 10 and 11)
+    E->>Svc: DELETE lock
+```
+
+- **Content only.** The save stores the document section's own content. A list-type document section's items are requirement artifacts, stored through their own routes ([art.md](art.md)), so they never need this lock on the server; the editor offers their controls only while the student holds it.
+- **Version.** The content is a column of `DocumentSection`, so Hibernate raises its version when the content changes, and a save that changes nothing leaves it. Taking or releasing the lock never raises it.
+- **The editor** has Lock and Unlock buttons and keeps the draft in `draftContent`. A 409 from Save reloads the document section, which replaces the draft with the stored content.
+
+Departures from the spec, as built:
+
+- A save does not renew the lock (step 9), and the holder asking for the lock again extends it (BR-lock-expiry).
+- A save on an expired lock is refused as "You must first lock this document section before updating its content.", which does not say the lock expired, and the reload after the 409 drops the unsaved content (extension 9a1).
+- Leaving the document section keeps the lock until it expires (steps 10 and 11), and nothing asks about unsaved content (extension 6a).
+
+
 ## API contract
 
 All routes are under the API base URL and return the `Result` envelope ([Architectural conventions](architectural-design.md#architectural-conventions)). "Team member" means the route rule's `TeamSecurityService.canAccessTeam`: a student on that team, or an instructor of the team's course section. A caller who fails it gets 403 before the service runs, and so does an id that names no team.
@@ -446,6 +490,10 @@ All routes are under the API base URL and return the `Result` envelope ([Archite
 | `GET /teams/{teamId}/use-cases/{useCaseId}/lock` | team member | none | The lock (fields below); an expired lock reads as unlocked | 404 use case not in this team |
 | `PUT /teams/{teamId}/use-cases/{useCaseId}/lock` | team member | `reason` (optional) | The lock, held by the caller until `expiresAt`; the holder sending it again extends it | 404 use case not in this team; 423 locked by someone else (the message names the holder and the expiry) |
 | `DELETE /teams/{teamId}/use-cases/{useCaseId}/lock` | the lock holder, or any instructor who passes the route rule | none | No data | 403 the caller is a student who does not hold the lock (including when no one does); 404 use case not in this team |
+| `PUT /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}` | team member holding the document section lock | `content`, `type` and the current `version`; `requirementArtifacts` is ignored | The document section with its new `version` and its lock | 400 no `version`; 404 the document section not in this team's document; 409 stale `version`; 409 not locked by anyone; 423 locked by someone else |
+| `GET /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | team member | none | The lock; an expired lock reads as unlocked | 404 the document section not in this team's document |
+| `PUT /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | team member | `reason` (optional) | The lock, held by the caller until `expiresAt`; the holder sending it again extends it | 404 the document section not in this team's document; 423 locked by someone else (the message names the holder and the expiry) |
+| `DELETE /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | the lock holder, or any instructor who passes the route rule | none | No data | 403 the caller is a student who does not hold the lock (including when no one does); 404 the document section not in this team's document |
 
 The editor lists a team's use cases through the requirement artifact search, `POST /teams/{teamId}/requirement-artifacts/search` with `type` `USE_CASE`, which the ART area owns, and its business rules the same way with `type` `BUSINESS_RULE`. It creates a business rule through `POST /teams/{teamId}/requirement-artifacts` (unchanged), and the link routes accept `CONSTRAINS` (unchanged otherwise; no link-type check, OI-27).
 
