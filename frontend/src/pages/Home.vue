@@ -12,8 +12,8 @@
           As a student, you are required to submit weekly activities and peer evaluations, and to
           write your team's requirements.
         </p>
-        <el-space wrap alignment="flex-start">
-          <el-card style="max-width: 550px">
+        <div class="cards">
+          <el-card>
             <template #header>
               <div class="card-header">
                 <span>Weekly Activity Reports</span>
@@ -44,7 +44,7 @@
             </div>
           </el-card>
 
-          <el-card style="max-width: 550px">
+          <el-card>
             <template #header>
               <div class="card-header">
                 <span>Peer Evaluations</span>
@@ -75,7 +75,7 @@
 
           <!-- How the requirement editor's section locks work (BR-edit-lock-required, BR-lock-expiry), as the editor
                behaves today: a list section's Add, Edit and Remove also need the lock. -->
-          <el-card style="max-width: 550px">
+          <el-card>
             <template #header>
               <div class="card-header">
                 <span>Requirements</span>
@@ -110,7 +110,7 @@
               </ul>
             </div>
           </el-card>
-        </el-space>
+        </div>
       </div>
     </el-card>
   </div>
@@ -122,5 +122,20 @@
 .content {
   padding: 20px;
   font-size: larger;
+}
+
+/* The three cards share one row, in equal columns; below 1200px of window width they stack in one column, since
+   three columns there would be too narrow to read. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1200px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
