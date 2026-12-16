@@ -3082,10 +3082,11 @@ The student shall be able to cancel the use case at any time prior to submitting
 5. The system displays the document section's guidance and examples, as well as the current content in an editor.
 6. The student edits the document section content. In a list-type document section she may also add, change, remove, and reorder its requirement artifacts, each stored as soon as she makes it, according to the "List-type document sections" defined in the Associated Information of this use case.
 7. The system performs basic validation on the edited content and displays any warnings or errors.
-8. The student confirms completion of the edit.
-9. The system saves the updated document section content, updates authorship metadata, and confirms that the document has been updated.
-10. The system releases the lock on the document section.
-11. Use case ends.
+8. The student asks to save the document section content.
+9. The system saves the updated document section content, updates authorship metadata, renews the student's lock on the document section (BR-lock-expiry), and confirms that the document has been updated.
+10. The student either continues editing (returns to step 6) or indicates that she has finished editing the document section.
+11. The system releases the lock on the document section.
+12. Use case ends.
 
 **Extensions:**
 - **4a. document section already locked by another team member**
@@ -3093,7 +3094,7 @@ The student shall be able to cancel the use case at any time prior to submitting
   - 4a2. The student either chooses to select a different document section (returns to step 3) or chooses to terminate the use case.
 - **6a. The student tries to navigate away from the document section with unsaved changes**
   - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave until the student chooses.
-  - 6a2. The student either chooses to save (continues at step 9 and leaves after step 10), chooses to abandon (the system discards the unsaved document section content, releases the lock on the document section, and ends the use case; requirement artifacts she already added, changed, removed, or reordered stay as stored), or chooses to stay (returns to step 6).
+  - 6a2. The student either chooses to save (continues at step 9, and leaves after step 11), chooses to abandon (the system discards the unsaved document section content, releases the lock on the document section, and ends the use case; requirement artifacts she already added, changed, removed, or reordered stay as stored), or chooses to stay (returns to step 6).
 - **6b. Another team member changed the order of the list-type document section's requirement artifacts after the student loaded it**
   - 6b1. The system refuses the student's reorder, informs her that the list was changed by someone else, and displays the list's current order.
   - 6b2. The student reorders the current list again or leaves it as it is, and returns to step 6 of the normal flow.
@@ -3118,6 +3119,10 @@ List-type document sections:
 - In the document section view, the list's add, change, remove, and reorder controls are available only while the student holds the document section's lock, so editing a document section feels like one activity. The lock is not required to store an artifact change; it only decides when the document section view offers the controls.
 - The save in step 9 stores the document section's own content only. Abandoning in extension 6a, or a lock expiring (extension 9a), discards only unsaved document section content.
 - Extension 6a covers leaving the document section inside the application. When the student closes the browser, or the browser or connection fails, no prompt can be shown and no unsaved document section content is saved; the lock stays held until it expires (BR-lock-expiry), and the unsaved content is lost.
+
+Saving and the lock:
+- The student may save as often as she likes while she edits (steps 6 to 10). Each save renews her lock, which then expires the configured interval after that save (BR-lock-expiry), so a student who saves at least that often keeps the document section while she writes. A lock she holds without saving expires as before (extension 9a).
+- Storing a requirement artifact change in step 6 is not a save of the document section and does not renew the lock.
 
 Notification: None — routine authoring changes are not notified (FR-NOT-suppress-routine); saved changes propagate to connected teammates in real time (UC-COL-collaborative-edit).
 
@@ -3350,9 +3355,10 @@ The student shall be able to cancel the use case at any time prior to submitting
 8. The student acknowledges the warnings and chooses to continue.
 9. The system displays the updated details of this use case and alerts the student to confirm the change.
 10. The student either confirms the change (continues the normal flow) or chooses to continue to change the details (return to step 6).
-11. The system saves the changes, carries out the effect of change according to the "Details" defined in the Associated Information of this use case, and informs the student that this use case has been changed.
-12. The system releases the lock on the use case.
-13. Use case ends.
+11. The system saves the changes, carries out the effect of change according to the "Details" defined in the Associated Information of this use case, renews the student's lock on the use case (BR-lock-expiry), and informs the student that this use case has been changed.
+12. The student either continues changing this use case (returns to step 6) or indicates that she has finished editing it.
+13. The system releases the lock on the use case.
+14. Use case ends.
 
 **Extensions:**
 - **4a. use case already locked by another team member**
@@ -3360,7 +3366,7 @@ The student shall be able to cancel the use case at any time prior to submitting
   - 4a2. The student either waits and returns to step 3 of the normal flow or chooses to terminate the use case.
 - **6a. The student tries to navigate away from the use case with unsaved changes**
   - 6a1. The system asks the student whether to save or abandon the changes, and does not let the student leave until the student chooses.
-  - 6a2. The student either chooses to save (continues at step 7, and leaves after step 12), chooses to abandon (the system discards the unsaved changes, releases the lock on the use case, and ends the use case), or chooses to stay (returns to step 6).
+  - 6a2. The student either chooses to save (continues at step 7, and leaves after step 13), chooses to abandon (the system discards the unsaved changes, releases the lock on the use case, and ends the use case), or chooses to stay (returns to step 6).
 - **6b. The student wants to reword a precondition or postcondition already saved in this use case**
   - 6b1. The system displays the condition read-only and lists the other use cases that reference it, if any (BR-shared-condition-wording).
   - 6b2. The student either rewords the condition for every use case that references it through UC-ART-edit-artifact: Edit a requirement artifact, or asks the system to replace it in this use case with a separate copy.
@@ -3421,6 +3427,8 @@ Artifact keys: a new condition gets its artifact key as in UC-DOC-create-use-cas
 Chaining use cases: a precondition and a postcondition are always separate artifacts, even when their wording matches. To record that another use case's postcondition is what makes one of this use case's preconditions true, the student links the postcondition to the precondition with an ENABLES artifact link through UC-LNK-create-link: Create a requirement artifact link (BR-link-constraints).
 
 Notification: None — routine authoring changes are not notified (FR-NOT-suppress-routine); saved changes propagate to connected teammates in real time (UC-COL-collaborative-edit).
+
+Saving and the lock: the student may save as often as she likes while she edits (steps 6 to 12). Each save renews her lock, which then expires the configured interval after that save (BR-lock-expiry), so a student who saves at least that often keeps the use case while she edits. A lock she holds without saving expires as before (extension 11a).
 
 Leaving and lock expiry: extension 6a covers leaving the use case inside the application. When the student closes the browser, or the browser or connection fails, no prompt can be shown and nothing is saved; the lock stays held until it expires (BR-lock-expiry), and the unsaved changes are lost. Nothing is saved when a lock expires (extension 11a).
 
