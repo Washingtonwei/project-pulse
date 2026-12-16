@@ -101,13 +101,11 @@
                 </template>
               </el-alert>
 
-              <el-collapse
-                v-if="selectedSection.guidance"
-                class="guidance"
-                :model-value="['guidance']"
-              >
+              <!-- Guidance opens on each section and closes once the student locks it to write (guidanceOpen).
+                   Its body scrolls inside a capped height, so long guidance never pushes the editor out of the card. -->
+              <el-collapse v-if="selectedSection.guidance" v-model="guidanceOpen" class="guidance">
                 <el-collapse-item name="guidance" title="Guidance">
-                  <el-alert type="info" show-icon :closable="false">
+                  <el-alert type="info" show-icon :closable="false" class="guidance-body">
                     <template #default>
                       <pre>{{ selectedSection.guidance }}</pre>
                     </template>
@@ -518,6 +516,11 @@ const DUPLICATE_MATCH_LIMIT = 5
 const linkDialogVisible = ref(false)
 const linkUrl = ref('')
 
+// The open panels of the guidance collapse: ['guidance'] shows it, [] hides it. A student opening Introduction reads
+// its guidance; pressing Lock closes it to give the editor the room; moving to Background opens Background's guidance.
+// The student can still open or close it by hand at any time; nothing here touches the guidance text itself.
+const guidanceOpen = ref<string[]>(['guidance'])
+
 function formatTimestamp(value?: string | null) {
   if (!value) return 'unknown'
   const date = new Date(value)
@@ -638,6 +641,11 @@ watch(selectedSection, (section) => {
   draftArtifacts.value = (section.requirementArtifacts || []).map((artifact) => ({ ...artifact }))
 })
 
+// A different section shows its own guidance first, even if the student closed the previous section's.
+watch(selectedSectionId, () => {
+  guidanceOpen.value = ['guidance']
+})
+
 watch(canEdit, (value) => {
   if (editor.value) editor.value.setEditable(value)
 })
@@ -677,6 +685,8 @@ async function lockSection() {
     selectedSection.value.lock = result.data
     // Reload to get latest lock metadata and any server-side updates.
     await loadSection(sectionId)
+    // Locking is where writing starts, so the guidance steps aside for the editor.
+    guidanceOpen.value = []
     ElMessage.success('Section locked')
   } finally {
     locking.value = false
@@ -1217,6 +1227,16 @@ onUnmounted(() => {
   margin-bottom: 0;
 }
 
+/* At most 35% of the content card's height (the card is 100vh - 170px); longer guidance scrolls inside. On a
+   1080px-tall window that is about 320px, leaving the toolbar and editor the rest. The alert centers its row by
+   default, which pushes the top of long guidance (the As-Is flow's mermaid sample) above the box where no scroll can
+   reach it; aligning to the top keeps the first line visible and the overflow below, where the scrollbar reaches. */
+.guidance-body {
+  max-height: calc((100vh - 170px) * 0.35);
+  overflow-y: auto;
+  align-items: flex-start;
+}
+
 .guidance pre {
   white-space: pre-wrap;
   font-family: inherit;
@@ -1225,6 +1245,13 @@ onUnmounted(() => {
 
 .lock-alert {
   margin-bottom: 8px;
+}
+
+/* The card hides its overflow, so a long requirements table scrolls here instead of being cut off. */
+.list-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .list-header {
