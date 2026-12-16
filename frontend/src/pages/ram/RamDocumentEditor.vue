@@ -91,6 +91,16 @@
 
           <div v-else class="content-body__inner">
             <div class="sticky-info">
+              <p
+                v-if="lockHint"
+                class="lock-hint"
+                :class="{
+                  'lock-hint--warning': myLockExpiringSoon || myLockExpired,
+                  'lock-hint--expired': myLockExpired
+                }"
+              >
+                {{ lockHint }}
+              </p>
               <el-alert v-if="lockInfo?.locked" type="warning" show-icon class="lock-alert">
                 <template #title>
                   Section locked by {{ lockInfo.lockedBy?.name || 'another user' }}
@@ -573,6 +583,89 @@ const canUnlock = computed(() =>
   )
 )
 const canEdit = computed(() => Boolean(selectedSection.value && lockedByMe.value))
+
+// The current time, ticked every 15 seconds while the editor is open, so the hint below notices a lock that is about to
+// run out, or has.
+const now = ref(Date.now())
+let nowTimer: ReturnType<typeof setInterval> | undefined
+
+// How long before the lock's expiry the student is told to save. With the 15-second tick, a lock expiring at 3:45 PM
+// is first reported at some moment between 3:43:00 and 3:43:15 PM.
+const LOCK_WARNING_MS = 2 * 60 * 1000
+
+// Whether the lock this user holds has passed its expiry (BR-lock-expiry). The lock shown is what the server sent when
+// the section was loaded, so nothing else here notices the expiry: a student who locks at 3:30 PM and is still typing
+// at 3:46 PM sees an editor that looks editable, while the server now refuses Save. Only the hint changes; canEdit,
+// the buttons and the draft are left as they are.
+const myLockExpired = computed(() => {
+  const expiresAt = lockInfo.value?.expiresAt
+  if (!lockedByMe.value || !expiresAt) return false
+  const expiry = Date.parse(expiresAt)
+  return !Number.isNaN(expiry) && expiry <= now.value
+})
+
+// Whether the lock this user holds expires within LOCK_WARNING_MS but has not yet expired. Saving stores the text but
+// does not renew the lock, so the warning says how to keep writing after it ends.
+const myLockExpiringSoon = computed(() => {
+  const expiresAt = lockInfo.value?.expiresAt
+  if (!lockedByMe.value || !expiresAt || myLockExpired.value) return false
+  const expiry = Date.parse(expiresAt)
+  return !Number.isNaN(expiry) && expiry - now.value <= LOCK_WARNING_MS
+})
+
+function formatClockTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+// One line telling the student what to do next with the lock (BR-edit-lock-required). A section a teammate holds gets
+// no line: the lock alert already names who holds it and until when.
+const lockHint = computed(() => {
+  const section = selectedSection.value
+  if (!section) return ''
+  const richText = section.type === 'RICH_TEXT'
+  if (!lockInfo.value?.locked) {
+    return richText
+      ? 'To edit this section, click Lock. Only one teammate can edit it at a time.'
+      : 'To add, edit, or remove requirements here, click Lock first.'
+  }
+  if (!lockedByMe.value) return ''
+  if (myLockExpired.value) {
+    return richText
+      ? "Your lock has expired, so Save won't work. Copy any unsaved text, then click Unlock and Lock again."
+      : 'Your lock has expired. Click Unlock, then Lock again to keep working.'
+  }
+  const until = lockInfo.value.expiresAt
+    ? ` Your lock expires at ${formatClockTime(lockInfo.value.expiresAt)}.`
+    : ''
+  if (myLockExpiringSoon.value) {
+    return richText
+      ? `${until.trim()} Save now; to keep writing after that, click Unlock and then Lock.`
+      : `${until.trim()} To keep working after that, click Unlock and then Lock.`
+  }
+  return richText
+    ? `You're editing this section.${until} Save often, and click Unlock when you're done.`
+    : `You're editing this section.${until} Each requirement is saved as you add or edit it; click Unlock when you're done.`
+})
+
+// Names the lock that is about to expire, or '' when none is: "12@2026-12-15T21:45:00Z" for section 12's lock that
+// ends at 3:45 PM Central. A watcher fires only when this changes, so each lock pops its warning once, when it enters
+// the last two minutes; a lock renewed later gets a new expiry, hence a new name and a new warning.
+const expiringLockName = computed(() =>
+  myLockExpiringSoon.value && selectedSection.value
+    ? `${selectedSection.value.id}@${lockInfo.value?.expiresAt}`
+    : ''
+)
+
+watch(expiringLockName, (name) => {
+  if (!name || !selectedSection.value || !lockInfo.value?.expiresAt) return
+  const action = selectedSection.value.type === 'RICH_TEXT' ? ' Save now.' : ''
+  ElMessage.warning({
+    message: `Your lock on ${selectedSection.value.title} expires at ${formatClockTime(lockInfo.value.expiresAt)}.${action}`,
+    duration: 10_000
+  })
+})
 
 // The types the selected LIST section admits, in template order (BR-artifact-home); empty for a RICH_TEXT section.
 const admittedTypes = computed(() => selectedSection.value?.artifactTypes ?? [])
@@ -1066,10 +1159,14 @@ function handleKeydown(event: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  nowTimer = setInterval(() => {
+    now.value = Date.now()
+  }, 15_000)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  clearInterval(nowTimer)
 })
 </script>
 
@@ -1241,6 +1338,20 @@ onUnmounted(() => {
   white-space: pre-wrap;
   font-family: inherit;
   margin: 0;
+}
+
+.lock-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.lock-hint--warning {
+  color: #b45309;
+}
+
+.lock-hint--expired {
+  font-weight: 600;
 }
 
 .lock-alert {
