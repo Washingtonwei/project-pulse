@@ -442,18 +442,15 @@ stateDiagram-v2
     Locked --> Locked : PUT lock by the holder (no change)
     Locked --> Locked : PUT lock by anyone else (423, no change)
     Locked --> Unlocked : DELETE lock by the holder or an instructor, or the holder leaves
-    Locked --> Expired : expiresAt passes
-    Expired --> Locked : PUT lock by anyone (a new lock)
-    Expired --> Expired : DELETE lock (no change)
+    Locked --> Unlocked : expiresAt passes (cleared on the next read)
 ```
 
 The TTL is `ram.lock.default-lock-ttl` (15 minutes by default), and the document section lock follows the same diagram.
 
 - **Renewal (step 11).** `renew(now + TTL)` runs inside the save, after every check has passed, so every accepted save renews the lock, including one that changes nothing (a student may click Save just to keep her lock). A refused save, 11b included, rolls the renewal back with the rest: the student keeps her lock, unrenewed. The reply carries the lock with its new `expiresAt`, which the editor shows.
-- **Expiry is lazy.** Nothing runs on a timer. An expired lock keeps its holder's name until someone takes or releases it, but every read reports it as unlocked and anyone may take it. The kept name is what lets a save tell its former holder that her lock expired (11a1), rather than that she never locked it.
-- **Order of checks on a save** stays version first, then lock. A student whose lock expired and whose teammate then took the lock, saved and released it gets the stale-version 409 rather than the expired one. Nothing is saved either way, and the stale-version message already tells her to reload. Accepted.
+- **Expiry is lazy.** Nothing runs on a timer: every read of the lock clears an expired one first, as built.
 - **Asking again** while holding the lock returns it unchanged, so two tabs, or a retry after a lost reply, get a 200 and no extension.
-- **Releasing a lock no one holds** (never taken, released, or expired) succeeds and changes nothing, an expired lock's holder included, so a later save by that holder is still told her lock expired. It also means the editor's release on leaving never sends a student to the Forbidden page because the lock had just expired. Releasing a lock someone else holds is still refused for a student.
+- **Releasing a lock no one holds** (never taken, released, or expired) succeeds and changes nothing, so the editor's release on leaving never sends a student to the Forbidden page because the lock had just expired. Releasing a lock someone else holds is still refused for a student.
 
 ### UC-DOC-edit-document: saving a document section
 
@@ -474,8 +471,8 @@ sequenceDiagram
     alt the caller holds an unexpired lock
         Svc->>Svc: store the content, renew the lock to now + TTL
         Svc-->>E: the document section, with the renewed lock
-    else the caller's own lock expired (9a)
-        Svc-->>E: 409 your lock expired, nothing saved
+    else the caller does not hold the lock, for example it expired (9a)
+        Svc-->>E: 409 you don't hold the lock, it may have expired, nothing saved
         E-->>S: the message, the draft kept on screen, Lock offered
     end
     S->>E: Unlock, or leaves the document section (steps 10 and 11)
@@ -486,7 +483,7 @@ sequenceDiagram
 - **Version.** The content is a column of `DocumentSection`, so Hibernate raises its version when the content changes, and a save that changes nothing leaves it. Taking or releasing the lock never raises it.
 - **The editor** has Lock and Unlock buttons and keeps the draft in `draftContent`. A 409 or 423 from Save refreshes only the lock (`getDocumentSectionLock`), never the content, so the draft stays on screen (9a1). Leaving is in [Leaving an editor](#leaving-an-editor-6a-and-the-release-of-the-lock).
 
-Saving a list-type document section's items stores requirement artifacts, not the document section, so it never renews the lock. A student who keeps a list-type document section longer than the TTL takes the lock again: Unlock, then Lock.
+Saving a list-type document section's items stores requirement artifacts, not the document section, so it never renews the lock. A student who keeps a list-type document section longer than the TTL takes the lock again: Lock.
 
 ### Leaving an editor: 6a and the release of the lock
 
@@ -495,16 +492,15 @@ Both editors handle leaving the same way (UC-DOC-edit-document steps 10 and 11 a
 ```mermaid
 flowchart TD
     L[The student leaves or clicks Unlock] --> W[Wait for a save in flight]
-    W --> H{Holds the lock?}
-    H -- no lock --> G[Go]
-    H -- own lock expired --> X{Unsaved changes?}
-    X -- no --> G
-    X -- yes --> Y{Leave without saving, or Stay}
+    W --> U{Unsaved changes?}
+    U -- no --> H{Holds the lock?}
+    H -- yes --> R[DELETE lock, then go]
+    H -- no --> G[Go]
+    U -- yes --> H2{Holds the lock?}
+    H2 -- "no, for example it expired" --> Y{Leave without saving, or Stay}
     Y -- Leave --> G
     Y -- Stay --> K
-    H -- yes --> U{Unsaved changes?}
-    U -- no --> R[DELETE lock, then go]
-    U -- yes --> P{Save, Discard or Stay}
+    H2 -- yes --> P{Save, Discard or Stay}
     P -- Save --> S{Save succeeds?}
     S -- yes --> R
     S -- no --> K[Stay, draft kept]
@@ -514,13 +510,13 @@ flowchart TD
 
 - **Unsaved changes** are a difference from a snapshot taken when the content is loaded and after each save: the editor's HTML for a rich text document section (`editor.getHTML()` read back right after `setContent`, so Tiptap's own normalization never looks like a change), and the serialized form for a use case, its lock left out. A list-type document section has nothing unsaved, since its items are stored as they are made.
 - **The prompt** is one `ElMessageBox.confirm` titled "Unsaved changes", saying "You have unsaved changes to <document section or use case title>. Save them before you leave?", with `distinguishCancelAndClose`: Save is the confirm button, Discard the cancel button, and closing the box (its X or Esc) is Stay. Save runs the editor's own save, every check included (for a use case, the key recheck too; the editor has no separate confirm step for steps 9 and 10); if that save is refused, the student stays with her draft. Discard drops the draft and releases the lock; requirement artifacts and actors or business rules already created stay, as the use cases say.
-- **With an expired lock** a save would be refused, so the prompt says "Your lock has expired, so these changes can't be saved. Leave without them?" with Leave and Stay (6a1 still keeps the student until she chooses; Stay keeps the draft on screen to copy).
+- **Without the lock** (it expired, or was released) a save would be refused, so the prompt says "You no longer hold the lock, so these changes can't be saved. Leave without them?" with Leave and Stay (6a1 still keeps the student until she chooses; Stay keeps the draft on screen to copy).
 - **A release that fails** on leaving does not stop the student: she still goes, and the lock waits out its expiry. The release passes `handleNotFound: true`, so a use case or document section deleted meanwhile does not send her to Not Found; any other failure shows the usual toast.
 - **A save in flight** keeps Save disabled (the existing `saving` flag), and the leave check waits for it before deciding, so a release never overtakes the save it follows.
 - **Who holds the lock** is decided by the lock's `lockedBy.id` against the signed-in user's id, for an instructor as for a student; whether instructors should hold locks at all is OI-70's question.
 - **A new use case** not yet saved has no lock (UC-DOC-create-use-case) and stays outside this check: leaving it asks nothing, as today.
 - **Two tabs** of one student share one lock: leaving in one releases it under the other, whose next save is then refused as not locked and keeps its draft. Accepted.
-- **An expired lock of one's own** counts as no lock: the editor stops offering Unlock and Save and offers Lock, and leaving asks nothing, since a save would be refused anyway. The draft stays readable and copyable until the student leaves or locks again, and taking the lock again loads the current content (9a2, 11a2). The editor notices expiry from the `expiresAt` it last received and its 15-second clock tick; when the tick says its own lock has expired, it asks `GET lock` once and goes by the server's answer, so a browser clock that runs fast or slow neither strands a student who still holds the lock nor offers Save on one that has ended.
+- **An expired lock of one's own** counts as no lock: the editor stops offering Unlock and Save and offers Lock. The draft stays readable and copyable until the student leaves or locks again, and taking the lock again loads the current content (9a2, 11a2). The editor notices expiry from the `expiresAt` it last received and its 15-second clock tick, and its expired hint is what tells the student her lock expired (9a1, 11a1), however the lock ended on the server. A browser clock far off the server's shows the hint early or late; accepted, since browser clocks are normally synced, and the server refuses a save without the lock either way.
 
 
 ## API contract
@@ -531,11 +527,11 @@ All routes are under the API base URL and return the `Result` envelope ([Archite
 |---|---|---|---|---|
 | `GET /teams/{teamId}/use-cases/{useCaseId}` | team member | none | The use case (fields below) | 404 use case not in this team |
 | `POST /teams/{teamId}/use-cases` | team member | The use case fields below; `version` is not sent | The stored use case, with its artifact key, step ids, condition ids and keys, and `version` | 400 a required field or list missing; 400 `frequencyOfUse` over 255 characters (4a); 400 an actor not a stakeholder or external system (4a); 400 a business rule id that is not a business rule (4a); 400 a condition entry with empty wording, a repeated id, or an id of the other list's type (4a); 404 an actor, a business rule or a condition not in this team |
-| `PUT /teams/{teamId}/use-cases/{useCaseId}` | team member holding the use case lock | The use case fields below and its current `version`; each step, extension and extension step sends back its `id` to keep that row | The stored use case with the **new** `version`, which the next save must send, and the caller's lock renewed to now + TTL | 400 a required field or list missing, or no `version`; 400 `frequencyOfUse` over 255 characters (7a); 400 an actor not a stakeholder or external system (7a); 400 a business rule id that is not a business rule (7a); 400 a condition entry as on POST (7a); 404 the use case, an actor, a business rule or a condition not in this team; 409 stale `version`; 409 the caller's lock expired (11a); 409 not locked by anyone; 423 locked by someone else |
+| `PUT /teams/{teamId}/use-cases/{useCaseId}` | team member holding the use case lock | The use case fields below and its current `version`; each step, extension and extension step sends back its `id` to keep that row | The stored use case with the **new** `version`, which the next save must send, and the caller's lock renewed to now + TTL | 400 a required field or list missing, or no `version`; 400 `frequencyOfUse` over 255 characters (7a); 400 an actor not a stakeholder or external system (7a); 400 a business rule id that is not a business rule (7a); 400 a condition entry as on POST (7a); 404 the use case, an actor, a business rule or a condition not in this team; 409 stale `version`; 409 the caller does not hold the lock and no one else does, for example it expired (11a); 423 locked by someone else |
 | `GET /teams/{teamId}/use-cases/{useCaseId}/lock` | team member | none | The lock (fields below); an expired lock reads as unlocked | 404 use case not in this team |
 | `PUT /teams/{teamId}/use-cases/{useCaseId}/lock` | team member | `reason` (optional) | The lock, held by the caller until `expiresAt`; the holder sending it again gets it back unchanged | 404 use case not in this team; 423 locked by someone else (the message names the holder and the expiry) |
 | `DELETE /teams/{teamId}/use-cases/{useCaseId}/lock` | the lock holder, or any instructor who passes the route rule | none | No data; when no one holds the lock, nothing changes | 403 the caller is a student and someone else holds the lock; 404 use case not in this team |
-| `PUT /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}` | team member holding the document section lock | `content`, `type` and the current `version`; `requirementArtifacts` is ignored | The document section with its new `version` and the caller's lock renewed to now + TTL | 400 no `version`; 404 the document section not in this team's document; 409 stale `version`; 409 the caller's lock expired (9a); 409 not locked by anyone; 423 locked by someone else |
+| `PUT /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}` | team member holding the document section lock | `content`, `type` and the current `version`; `requirementArtifacts` is ignored | The document section with its new `version` and the caller's lock renewed to now + TTL | 400 no `version`; 404 the document section not in this team's document; 409 stale `version`; 409 the caller does not hold the lock and no one else does, for example it expired (9a); 423 locked by someone else |
 | `GET /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | team member | none | The lock; an expired lock reads as unlocked | 404 the document section not in this team's document |
 | `PUT /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | team member | `reason` (optional) | The lock, held by the caller until `expiresAt`; the holder sending it again gets it back unchanged | 404 the document section not in this team's document; 423 locked by someone else (the message names the holder and the expiry) |
 | `DELETE /teams/{teamId}/documents/{documentId}/document-sections/{documentSectionId}/lock` | the lock holder, or any instructor who passes the route rule | none | No data; when no one holds the lock, nothing changes | 403 the caller is a student and someone else holds the lock; 404 the document section not in this team's document |
@@ -556,7 +552,7 @@ The editor lists a team's use cases through the requirement artifact search, `PO
 - `version`: required on PUT, ignored on POST.
 - Response only (ignored in a request): `id`, `artifactKey`, `createdAt`, `updatedAt`, `createdBy`, `updatedBy`, `lock`.
 
-**Actor error messages.** Actors are checked primary first, then each secondary actor, and the first failure is reported. An actor outside the team gives `ObjectNotFoundException("requirement artifact", id)`, the same text the artifact routes give for an id that names nothing. An actor of the wrong type gives a 400 naming the field and the id, for example "Secondary actor 12 must be a stakeholder or an external system.", which is the location extensions 4a1 and 7a1 ask for. A primary actor also listed as a secondary actor gives a 400 naming the id, for example "Actor 12 cannot be both the primary actor and a secondary actor." The three 409s on PUT differ only in their message: a stale version means reload; an expired lock says so ("Your lock on this use case expired, so your changes were not saved. Copy them, then lock the use case again.", and the same words for a document section); and "not locked" means take the lock again. The expired one is a new `LockExpiredException`, mapped to 409 beside `SectionLockRequiredException`.
+**Actor error messages.** Actors are checked primary first, then each secondary actor, and the first failure is reported. An actor outside the team gives `ObjectNotFoundException("requirement artifact", id)`, the same text the artifact routes give for an id that names nothing. An actor of the wrong type gives a 400 naming the field and the id, for example "Secondary actor 12 must be a stakeholder or an external system.", which is the location extensions 4a1 and 7a1 ask for. A primary actor also listed as a secondary actor gives a 400 naming the id, for example "Actor 12 cannot be both the primary actor and a secondary actor." The two 409s on PUT differ only in their message: a stale version means reload; and "not locked", which now covers an expired lock too, says "You don't hold the lock on this use case (it may have expired), so your changes were not saved. Lock it again to keep editing." (the same words for a document section). It is still `SectionLockRequiredException`; only its message changes.
 
 **Business rule error messages.** Business rules are checked after the actors, in ascending id order (the request's set has no order of its own, so this keeps the reported failure the same from run to run), and the first failure is reported. A rule outside the team gives the same `ObjectNotFoundException("requirement artifact", id)`; an id of another type gives a 400 naming it, for example "Business rule 12 must be a business rule.", the location 4a1 and 7a1 ask for.
 
@@ -607,7 +603,7 @@ The editor lists a team's use cases through the requirement artifact search, `PO
 | How a lock ends | A TTL with lazy expiry, plus release by the holder or an instructor, and by the editor when the student leaves | No TTL: a closed browser tab would hold the use case forever. A scheduled sweeper: an extra moving part for something every read can check |
 | What keeps a lock alive | A successful save renews it (BR-lock-expiry) | **Superseded:** the holder sending `PUT lock` again, which extended it without limit and which no screen offered. Renewing on any request, such as a keep-alive ping: an open tab would keep teammates out forever |
 | The holder asking for the lock again | Returns it unchanged, with a 200 | A 423 or 409: a second tab or a retried request would be told it is locked out of its own lock |
-| An expired lock's holder | Kept until someone takes or releases the lock; reads report the lock as unlocked | Cleared on every read, as built: a save could then only say "You must first lock", since nothing remembers who held it. Deciding "expired" in the browser: its clock can differ from the server's, and the server's message would still be wrong |
+| How the student learns her lock expired (9a1, 11a1) | The editor's expired hint, from the `expiresAt` it already has, and a not-locked refusal that says the lock may have expired | Keeping an expired lock's holder on the server so the save can say "expired": the lock reply would have to show the holder, and the message is still lost once a teammate takes or releases the lock |
 | Releasing a lock no one holds | Success, and nothing changes | A 403, as built: a lock that expires while the student leaves would send her to the Forbidden page |
 | Detecting unsaved changes | A snapshot at load and after each save, compared on leaving | Tracking every edit event: misses programmatic changes such as reordering conditions, and needs a hook in every field |
 | Where a missing actor is created | The artifact create route, called by the editor before the use case save (3a, 6c) | Inside the use case save, as new conditions are: `usecase` would write into Vision and Scope's lists (MNT-feature-locality), and the spec says the save never creates an actor |
@@ -746,17 +742,17 @@ The step tables and their `*_index` order columns are unchanged. The dev seed ad
 | Business rule picker, text fields, authorship line | manual, running app | Matches, then Create; Use this one; Cancel changes nothing; the rich text fields edit, save and show read-only with lists intact; an untouched rich text field saves as empty; the "Created by" line shows |
 | UC-DOC-edit-use-case step 11, renewal | integration, `UseCaseControllerTest` | With the lock's `expiresAt` set to 1 minute from now, a save returns and stores an `expiresAt` about the TTL from now |
 | UC-DOC-edit-use-case, a refused save does not renew | integration, `UseCaseControllerTest` | A stale `version`, and a held new condition key (11b), leave `expiresAt` as it was and the caller still holding the lock |
-| UC-DOC-edit-use-case extension 11a | integration, `UseCaseControllerTest` | With the caller's lock expired, a save gives 409 with the expired message, and nothing of the use case changes; after a teammate's `DELETE lock` on that expired lock, the same save still gives the expired message |
+| UC-DOC-edit-use-case extension 11a | integration, `UseCaseControllerTest` | With the caller's lock expired, a save gives 409 with the not-locked message ("it may have expired"), and nothing of the use case changes |
 | UC-DOC-edit-use-case, a save that changes nothing | integration, `UseCaseControllerTest` | Resending the stored use case renews the lock |
 | UC-DOC-edit-use-case, an expired lock taken by a teammate | integration, `UseCaseControllerTest` | A teammate's `PUT lock` succeeds on an expired lock; the former holder's save then gives 423 |
 | Use case lock asked for again | integration, `UseCaseControllerTest` | The holder's second `PUT lock` returns 200 and leaves `expiresAt` unchanged |
 | Use case lock released when no one holds it | integration, `UseCaseControllerTest` | A student's `DELETE lock` on an unlocked use case, and on an expired lock, returns 200 |
 | UC-DOC-edit-document step 9, renewal | integration, `DocumentSectionControllerTest` | As for the use case, for a document section save |
 | UC-DOC-edit-document, a refused save does not renew, and an unchanged one does | integration, `DocumentSectionControllerTest` | A stale `version` leaves `expiresAt` as it was; resending the stored content renews it |
-| UC-DOC-edit-document extension 9a | integration, `DocumentSectionControllerTest` | With the caller's lock expired, a save gives 409 with the expired message, and the content is unchanged |
+| UC-DOC-edit-document extension 9a | integration, `DocumentSectionControllerTest` | With the caller's lock expired, a save gives 409 with the not-locked message ("it may have expired"), and the content is unchanged |
 | UC-DOC-edit-document, an expired lock taken by a teammate | integration, `DocumentSectionControllerTest` | As for the use case |
 | Document section lock asked for again, and released when no one holds it | integration, `DocumentSectionControllerTest` | As for the use case |
-| Leaving, 6a, and the expired-lock editor (both editors) | manual, running app with `RAM_LOCK_DEFAULT_LOCK_TTL=PT2M` | Leaving with nothing unsaved releases the lock (a teammate sees it unlocked); leaving or Unlock with unsaved changes asks Save, Discard or Stay, and each does what the flowchart says; with an expired lock it asks Leave or Stay; a change of document or team in the route asks too; a save shows the new expiry; an expired lock keeps the draft and offers Lock; the hints and the expiry warning use the new words |
+| Leaving, 6a, and the expired-lock editor (both editors) | manual, running app with `RAM_LOCK_DEFAULT_LOCK_TTL=PT2M` | Leaving with nothing unsaved releases the lock (a teammate sees it unlocked); leaving or Unlock with unsaved changes asks Save, Discard or Stay, and each does what the flowchart says; without the lock it asks Leave or Stay; a change of document or team in the route asks too; a save shows the new expiry; an expired lock keeps the draft and offers Lock; the hints and the expiry warning use the new words |
 | Regression | existing | `UseCaseControllerTest` (including `addUseCase_NotSameTeam`) and `DocumentSectionControllerTest` stay green; their unlock tests refuse a student only while someone else holds the lock, which stays true |
 
 All integration tests flush, clear, and read the database with native SQL, because the test transaction never commits. The lock tests set `expires_at` the same way, so no clock needs injecting.
@@ -796,7 +792,7 @@ All integration tests flush, clear, and read the database with native SQL, becau
 ### UC-DOC-edit-document
 
 - **Trigger:** spec PR #219 (a save renews the lock, leaving releases it, BR-lock-expiry reworded), and this branch's first commit (BR-lock-expiry's holder wording, and its clearing clause dropped). Behavior changes.
-- **Server:** `DocumentSectionLock.extend` becomes `renew`, called by `updateDocumentSectionContent` after its checks pass. `lockSection` returns the holder's lock unchanged. `findSectionLock` and the save stop clearing an expired lock. The save throws the new `LockExpiredException` when the caller's own lock expired. `unlockSection` succeeds with no change when no one holds the lock.
+- **Server:** `DocumentSectionLock.extend` becomes `renew`, called by `updateDocumentSectionContent` after its checks pass. `lockSection` returns the holder's lock unchanged. The not-locked refusal gets its new words. `unlockSection` succeeds with no change when no one holds the lock.
 - **Editor (`RamDocumentEditor.vue`):** refresh only the lock on a 409 or 423 from Save; treat an expired own lock as no lock; the content snapshot, the leave handling and the 6a prompt ([Leaving an editor](#leaving-an-editor-6a-and-the-release-of-the-lock)). New words, with no number in them, since the TTL is configurable: the rich text held hint "You're editing this section. Your lock expires at X, and each save renews it. Click Unlock when you're done."; its expiring hint "Your lock expires at X. Save now to keep it." and the warning's "Save now to keep it."; its expired hint "Your lock has expired, so Save won't work. Copy any unsaved text, then click Lock." The list-type hints change only where they name Unlock after expiry: "Your lock has expired. Click Lock to keep working." The add, change, remove and reorder controls hide when the lock expires, as they already do when it is not held.
 - **Home card (`Home.vue`):** "A lock lasts 15 minutes after you take it or last save, and leaving the section releases it."
 - **Tests that change:** none assert the old behavior; the new rows are in [Tests](#tests).
@@ -804,6 +800,6 @@ All integration tests flush, clear, and read the database with native SQL, becau
 ### UC-DOC-edit-use-case
 
 - **Trigger:** as for UC-DOC-edit-document. Behavior changes.
-- **Server:** the same four changes in `UseCaseLock` and `UseCaseService` (`renew` called by `updateUseCase` after every check, `lockUseCase`, `findUseCaseLock` and the save's lock check, `unlockUseCase`).
+- **Server:** the same changes in `UseCaseLock` and `UseCaseService` (`renew` called by `updateUseCase` after every check, `lockUseCase`, the save's not-locked message, `unlockUseCase`).
 - **Editor (`RamUseCases.vue`):** the form snapshot, the leave handling (another use case, New use case, another page) and the 6a prompt; an expired own lock counts as no lock. A refused save already refreshes only the lock.
 - **Tests that change:** none assert the old behavior; the new rows are in [Tests](#tests).
