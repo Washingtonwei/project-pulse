@@ -8,7 +8,10 @@
       </template>
       <div class="content">
         <p>Welcome to Project Pulse!</p>
-        <p>As a student, you are required to submit weekly activities and peer evaluations.</p>
+        <p>
+          As a student, you are required to submit weekly activities and peer evaluations, and to
+          write your team's requirements.
+        </p>
         <el-space wrap alignment="flex-start">
           <el-card style="max-width: 550px">
             <template #header>
@@ -64,7 +67,45 @@
               Click "My Evaluations" to view how your teammates evaluated you and your scores.
               <ul>
                 <li>
-                  The "Average Total Score" is used to calucated your final score of this course.
+                  The "Average Total Score" is used to calculate your final score of this course.
+                </li>
+              </ul>
+            </div>
+          </el-card>
+
+          <!-- How the requirement editor's section locks work (BR-edit-lock-required, BR-lock-expiry), as the editor
+               behaves today: a list section's Add, Edit and Remove also need the lock. -->
+          <el-card style="max-width: 550px">
+            <template #header>
+              <div class="card-header">
+                <span>Requirements</span>
+              </div>
+            </template>
+            <div>
+              Click "Requirements" > "Documents" to open your team's documents.
+              <ul>
+                <li>
+                  Read a section's Guidance first. It explains what belongs in that section and what
+                  belongs somewhere else.
+                </li>
+                <li>
+                  To edit a section, click <strong>Lock</strong> first. Only one teammate can edit a
+                  section at a time.
+                </li>
+                <li>
+                  If a teammate already holds the lock, you'll see their name and when the lock
+                  expires. Work on another section, or check back later.
+                </li>
+                <li>
+                  A lock lasts 15 minutes. Click <strong>Save</strong> often (Ctrl+S works too).
+                </li>
+                <li>
+                  Saving doesn't release the lock. When you're done, click
+                  <strong>Unlock</strong> so a teammate can take over.
+                </li>
+                <li>
+                  In a list section (like Business Objectives), each requirement is saved as soon as
+                  you add or edit it.
                 </li>
               </ul>
             </div>
