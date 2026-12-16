@@ -7,6 +7,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create
+  # Dev and the tests build the schema from the entities alone. With Flyway on as well, an empty database got the
+  # migrated schema first, and create could not drop use_case or peer_evaluation_user past V3's foreign keys, so those
+  # two tables kept their Flyway shape. FlywaySchemaIntegrationTest runs the migrations itself.
+  flyway:
+    enabled: false
   mail:
     host: localhost
     port: 1025
