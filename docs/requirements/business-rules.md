@@ -106,7 +106,7 @@ The artifact types named here are the canonical `RequirementArtifactType` set (g
 # **Editing and Locking**
 
 - **BR-edit-lock-required:** Editing a document section's content or a use case requires an exclusive lock on that authoring destination, held by the editing student; at most one student may hold a given lock at a time. Creating, changing, moving, reordering, or deleting a requirement artifact that has a document section home, or changing a glossary term, requires no lock: a change based on a version of the artifact, or of its home document section's order, that a teammate has since changed is refused instead.
-- **BR-lock-expiry:** An edit lock expires a configurable interval (default 15 minutes) after it is acquired or, if its holder has saved the authoring destination since, after her last save, and is then released automatically, freeing the authoring destination for another student; an expired lock is cleared the next time the destination is read or a lock on it is requested. Only a save renews a lock: the holder asking for the same lock again does not extend it.
+- **BR-lock-expiry:** An edit lock expires a configurable interval (default 15 minutes) after it is acquired or, if its holder has saved the authoring destination since, after its holder's last save, and is then released automatically, freeing the authoring destination for another student. Only a save renews a lock: the holder asking for the same lock again does not extend it.
 - **BR-collab-no-overwrite:** Real-time collaboration shall not overwrite or corrupt content already saved by another collaborator.
 
 # **Deletion Integrity**
