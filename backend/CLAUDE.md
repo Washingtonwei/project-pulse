@@ -118,6 +118,7 @@ Authorization has **two enforcement points**, and every request that reaches dat
 ### Database
 - `dev` rebuilds the schema (`ddl-auto: create`) and reseeds from `DataInitializer` on every restart; `staging`/`prod` apply Flyway migrations only (`src/main/resources/db/migration/V*.sql`)
 - When adding schema changes for production, create a new `V<n>__description.sql` migration file
+- Never guess a column name in a migration: name every join column in the entity (`@JoinColumn(name = …)`), copy the names from the DDL Hibernate generates, and run `FlywaySchemaIntegrationTest`. Why: [Architectural conventions › Persistence & migrations](../docs/design/architectural-design.md#architectural-conventions)
 - When adding a new domain, add representative seed data to `DataInitializer` for dev and integration testing
 
 ### Spring Profiles
