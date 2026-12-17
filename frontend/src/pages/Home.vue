@@ -97,7 +97,8 @@
                   expires. Work on another section, or check back later.
                 </li>
                 <li>
-                  A lock lasts 15 minutes. Click <strong>Save</strong> often (Ctrl+S works too).
+                  A lock lasts 15 minutes after you take it or last save, and leaving the section
+                  releases it. Click <strong>Save</strong> often (Ctrl+S works too).
                 </li>
                 <li>
                   Saving doesn't release the lock. When you're done, click

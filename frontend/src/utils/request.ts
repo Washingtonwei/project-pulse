@@ -29,11 +29,12 @@ let lastToastAt = 0
  *
  * @param msg - The message to display.
  * @param cooldownMs - Minimum milliseconds between two toasts.
+ * @param lasting - Whether the toast stays 10 seconds with a close button, rather than the default 3 seconds.
  */
-function toastOnce(msg: string, cooldownMs = 1500) {
+function toastOnce(msg: string, cooldownMs = 1500, lasting = false) {
   const now = Date.now()
   if (now - lastToastAt > cooldownMs) {
-    ElMessage.error(msg)
+    ElMessage.error(lasting ? { message: msg, duration: 10_000, showClose: true } : msg)
     lastToastAt = now
   }
 }
@@ -135,7 +136,9 @@ requestInstance.interceptors.response.use(
     }
 
     // Avoid toasting on 401 (we redirect instead)
-    if (status !== 401) toastOnce(msg)
+    // A 409 tells the student what to do next ("reload", or "Copy them, then lock it again." when a save finds no lock),
+    // advice gone once the toast is, so it stays 10 seconds and can be closed. Other errors keep the default.
+    if (status !== 401) toastOnce(msg, undefined, status === 409)
 
     switch (status) {
       case 401: {
