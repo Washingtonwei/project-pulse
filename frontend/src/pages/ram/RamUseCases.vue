@@ -34,6 +34,7 @@
         />
 
         <el-menu
+          ref="useCaseMenu"
           class="usecase-menu"
           :default-active="String(selectedUseCaseId || '')"
           @select="handleSelect"
@@ -516,9 +517,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox, type MenuInstance } from 'element-plus'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import {
@@ -608,12 +609,52 @@ const lockedByMe = computed(
       lockInfo.value?.locked && currentUserId.value && lockInfo.value.lockedBy?.id === currentUserId.value
     )
 )
-const canLock = computed(() => Boolean(!isNew.value && selectedUseCaseId.value && !lockInfo.value?.locked))
-const canUnlock = computed(
-  () => Boolean(!isNew.value && selectedUseCaseId.value && lockInfo.value?.locked && (lockedByMe.value || isInstructor.value))
+
+// The current time, ticked every 15 seconds while the editor is open, so the editor notices its lock expiring.
+const now = ref(Date.now())
+let nowTimer: ReturnType<typeof setInterval> | undefined
+
+// Whether the lock this user holds has passed its expiry (BR-lock-expiry), going by the expiresAt the server last sent
+// (on load, lock, or save) and the 15-second tick. A student who locks at 3:30 PM and does not save sees it expire
+// between 3:45:00 and 3:45:15 PM. The server has no timer either: it clears the lock the next time anyone reads it.
+const myLockExpired = computed(() => {
+  const expiresAt = lockInfo.value?.expiresAt
+  if (!lockedByMe.value || !expiresAt) return false
+  const expiry = Date.parse(expiresAt)
+  return !Number.isNaN(expiry) && expiry <= now.value
+})
+
+// Whether this user holds an unexpired lock. An expired lock of one's own counts as no lock: Lock is offered again,
+// Unlock and Save are not, and the form turns read-only, keeping the changes on screen to copy.
+const holdsLock = computed(() => lockedByMe.value && !myLockExpired.value)
+
+const canLock = computed(() =>
+  Boolean(!isNew.value && selectedUseCaseId.value && (!lockInfo.value?.locked || myLockExpired.value))
 )
-const canEdit = computed(() => Boolean(isNew.value || lockedByMe.value))
-const canSave = computed(() => Boolean(isNew.value || (selectedUseCaseId.value && lockedByMe.value)))
+const canUnlock = computed(() =>
+  Boolean(
+    !isNew.value &&
+      selectedUseCaseId.value &&
+      lockInfo.value?.locked &&
+      !myLockExpired.value &&
+      (lockedByMe.value || isInstructor.value)
+  )
+)
+const canEdit = computed(() => Boolean(isNew.value || holdsLock.value))
+const canSave = computed(() => Boolean(isNew.value || (selectedUseCaseId.value && holdsLock.value)))
+
+// The form as last loaded or saved, to tell unsaved changes from none (extension 6a). The lock is left out, since
+// taking or refreshing it is not a change, and the business rules are compared as a set, since the form re-sorts them
+// once their keys load.
+function formSnapshot(useCase: UseCase): string {
+  return JSON.stringify({ ...useCase, lock: null, businessRuleIds: [...useCase.businessRuleIds].sort((a, b) => a - b) })
+}
+const savedSnapshot = ref('')
+// A new use case not yet saved has no lock and stays outside the leave check, so it never counts as unsaved here.
+const hasUnsavedChanges = computed(
+  () => !isNew.value && Boolean(selectedUseCaseId.value) && formSnapshot(currentUseCase.value) !== savedSnapshot.value
+)
+const useCaseMenu = ref<MenuInstance>()
 
 function formatTimestamp(value?: string | null) {
   if (!value) return 'unknown'
@@ -878,22 +919,38 @@ function filterList() {
 }
 
 // When a use case is selected from the sidebar, we load its full details to display in the main content area. This allows us to keep the sidebar list fast and responsive, even if there are many use cases.
+// Selecting another use case leaves this one first (UC-DOC-edit-use-case steps 12 and 13, extension 6a); if the
+// student stays, the menu goes back to highlighting the use case she is still on.
 async function handleSelect(id: string) {
   if (!effectiveTeamId.value) return
+  if (!isNew.value && Number(id) === selectedUseCaseId.value) return
+  if (!(await leaveUseCase())) {
+    useCaseMenu.value?.updateActiveIndex(String(selectedUseCaseId.value || ''))
+    return
+  }
   selectedUseCaseId.value = Number(id)
   isNew.value = false
   try {
-    const result = await getUseCaseById(effectiveTeamId.value, selectedUseCaseId.value)
-    currentUseCase.value = normalizeUseCase(result.data)
-    originalUseCaseKey.value = result.data.artifactKey ?? null
+    await loadUseCase(selectedUseCaseId.value)
     await refreshUseCaseLock()
     activeStepIndex.value = null
   } catch {
   }
 }
 
+// Loads the use case's current content into the form and takes the snapshot unsaved changes are measured against.
+async function loadUseCase(useCaseId: number) {
+  if (!effectiveTeamId.value) return
+  const result = await getUseCaseById(effectiveTeamId.value, useCaseId)
+  currentUseCase.value = normalizeUseCase(result.data)
+  originalUseCaseKey.value = result.data.artifactKey ?? null
+  savedSnapshot.value = formSnapshot(currentUseCase.value)
+}
+
 // When creating a new use case, we clear the selectedUseCaseId and set isNew to true. We also initialize currentUseCase with an empty use case object. This allows the form to be used for both creating new use cases and editing existing ones.
-function createNew() {
+// New use case leaves the use case on screen first, as selecting another one does.
+async function createNew() {
+  if (!(await leaveUseCase())) return
   selectedUseCaseId.value = null
   isNew.value = true
   currentUseCase.value = createEmptyUseCase()
@@ -936,9 +993,10 @@ async function lockSelectedUseCase() {
   if (!effectiveTeamId.value || !selectedUseCaseId.value || isNew.value) return
   locking.value = true
   try {
-    const result = await lockUseCase(effectiveTeamId.value, selectedUseCaseId.value, {})
-    currentUseCase.value = normalizeUseCase({ ...currentUseCase.value, lock: result.data })
-    await refreshUseCaseLock()
+    await lockUseCase(effectiveTeamId.value, selectedUseCaseId.value, {})
+    // Taking the lock loads the use case's current content (step 4; 11a2 after an expired lock), so the student edits
+    // what is stored now, not a form a teammate's save has since overtaken.
+    await loadUseCase(selectedUseCaseId.value)
     ElMessage.success('Use case locked')
   } catch (error: any) {
     await refreshUseCaseLock().catch(() => undefined)
@@ -947,11 +1005,20 @@ async function lockSelectedUseCase() {
   }
 }
 
+// Unlock finishes the edit (steps 12 and 13). The student's own lock goes through the same check as leaving, so unsaved
+// changes are asked about first; Discard then drops them, since the use case reloads from the server. An instructor
+// releasing a teammate's lock just releases it.
 async function unlockSelectedUseCase() {
   if (!effectiveTeamId.value || !selectedUseCaseId.value || isNew.value) return
+  const useCaseId = selectedUseCaseId.value
   unlocking.value = true
   try {
-    await unlockUseCase(effectiveTeamId.value, selectedUseCaseId.value)
+    if (lockedByMe.value) {
+      if (!(await leaveUseCase())) return
+    } else {
+      await unlockUseCase(effectiveTeamId.value, useCaseId)
+    }
+    await loadUseCase(useCaseId)
     await refreshUseCaseLock()
     ElMessage.success('Use case unlocked')
   } catch {
@@ -1119,18 +1186,31 @@ async function openKeyHolder(holder: ArtifactKeyHolder) {
 }
 
 // The saveUseCase function handles both creating new use cases and updating existing ones. It first validates the form data, then constructs the payload for the API request. For existing use cases, it sends an update request, while for new use cases, it sends a create request. After saving, it reloads the list of use cases to reflect any changes and shows a success message. If there's an error during saving, it displays an error message with details.
-async function saveUseCase() {
-  if (!effectiveTeamId.value) return
-  if (!validateUseCase()) return
-  if (!isNew.value && !lockedByMe.value) {
+// The save in flight, if any, so leaving waits for it instead of releasing the lock under it.
+let inFlightSave: Promise<boolean> | null = null
+
+// Saves the use case (step 11, or UC-DOC-create-use-case) and says whether it was stored. The reply carries the lock,
+// renewed by the save.
+function saveUseCase(): Promise<boolean> {
+  if (inFlightSave) return inFlightSave
+  inFlightSave = storeUseCase().finally(() => {
+    inFlightSave = null
+  })
+  return inFlightSave
+}
+
+async function storeUseCase(): Promise<boolean> {
+  if (!effectiveTeamId.value) return false
+  if (!validateUseCase()) return false
+  if (!isNew.value && !holdsLock.value) {
     ElMessage.warning('Lock this use case before saving changes.')
-    return
+    return false
   }
 
   saving.value = true
   try {
     // 4b, 7b: whether another artifact of the team holds the use case's key, asked again now.
-    if (await useCaseKeyField.value?.recheck()) return
+    if (await useCaseKeyField.value?.recheck()) return false
     // Currently, we leave the step.actor empty.
     // TODO: In the future, we need to identify the actor for each step, which can be either a stakeholder or an external interface requirement. For now, we will set it to 'N/A' to indicate that it's not applicable or not yet defined.
     // Should be a very simple logic, scan the step text for the first mention of any primary and secondary actor, and set that as the actor for the step.
@@ -1164,22 +1244,91 @@ async function saveUseCase() {
 
     currentUseCase.value = normalizeUseCase(result.data)
     originalUseCaseKey.value = result.data.artifactKey ?? null
+    savedSnapshot.value = formSnapshot(currentUseCase.value)
     selectedUseCaseId.value = result.data.id || null
     isNew.value = false
     // A save may have created conditions, so the pickers reload to offer them.
     await Promise.all([loadUseCases(), loadConditionOptions()])
     ElMessage.success('Use case saved')
+    return true
   } catch (error: any) {
+    // A refused save refreshes only the lock, never the form, so the student's changes stay on screen to copy (11a1).
     if (error?.response?.status === 409 || error?.response?.status === 423) {
       await refreshUseCaseLock()
     }
     // A held key (4b, 7b, 8a, 11b): the toast has the message, and checking the use case's own key again shows who
     // holds it when it is that key.
     void useCaseKeyField.value?.recheck()
+    return false
   } finally {
     saving.value = false
   }
 }
+
+// Leaving the use case, or finishing it with Unlock (steps 12 and 13, extension 6a), as the design's "Leaving an
+// editor" flowchart has it. Resolves true when the student may go, with her lock released; false when she stays.
+//   - nothing unsaved: the lock, if she holds it, is released, and she goes.
+//   - unsaved and she holds the lock: Save (then go, or stay if the save is refused), Discard (go), or Stay.
+//   - unsaved and no lock (it expired, or her other tab released it): a save would be refused, so Leave or Stay.
+// A new use case not yet saved has no lock and asks nothing, as before.
+async function leaveUseCase(): Promise<boolean> {
+  if (isNew.value || !selectedUseCaseId.value) return true
+  const useCaseId = selectedUseCaseId.value
+  if (inFlightSave) await inFlightSave
+  if (hasUnsavedChanges.value) {
+    if (!holdsLock.value) {
+      return ElMessageBox.confirm(
+        "You no longer hold the lock, so these changes can't be saved. Leave without them?",
+        'Unsaved changes',
+        { confirmButtonText: 'Leave', cancelButtonText: 'Stay', type: 'warning' }
+      )
+        .then(() => {
+          savedSnapshot.value = formSnapshot(currentUseCase.value)
+          return true
+        })
+        .catch(() => false)
+    }
+    // Save is the confirm button and Discard the cancel button; closing the box (its X or Esc) is Stay.
+    const title = currentUseCase.value.title || 'this use case'
+    const choice = await ElMessageBox.confirm(
+      `You have unsaved changes to ${title}. Save them before you leave?`,
+      'Unsaved changes',
+      { confirmButtonText: 'Save', cancelButtonText: 'Discard', distinguishCancelAndClose: true, type: 'warning' }
+    )
+      .then(() => 'save')
+      .catch((action) => (action === 'cancel' ? 'discard' : 'stay'))
+    if (choice === 'stay') return false
+    if (choice === 'save' && !(await saveUseCase())) return false
+  }
+  // She is going: whatever was unsaved has been saved, discarded or left behind.
+  savedSnapshot.value = formSnapshot(currentUseCase.value)
+  if (holdsLock.value) await releaseLock(useCaseId)
+  return true
+}
+
+// Releases the student's lock as she leaves. A failure does not keep her: the lock then waits out its expiry. A use case
+// a teammate deleted meanwhile answers 404, which is not worth a Not Found page; any other failure has had its toast.
+// The lock is marked released on screen before the request, and the form settled above, so a second leave check finds
+// nothing to ask and nothing to release. That matters when the release fails with a redirect: John's login token has
+// expired, the release gets 401, the interceptor sends him to the login page, and that navigation runs leaveUseCase
+// again, which now lets it through instead of releasing again, failing again and redirecting again without end.
+async function releaseLock(useCaseId: number) {
+  if (!effectiveTeamId.value) return
+  currentUseCase.value = { ...currentUseCase.value, lock: null }
+  try {
+    await unlockUseCase(effectiveTeamId.value, useCaseId, true)
+  } catch {
+    // The student still goes; see above.
+  }
+}
+
+// Going to another page (the back arrow included) leaves the use case; so does, for an instructor, another team in
+// the route.
+onBeforeRouteLeave(() => leaveUseCase())
+onBeforeRouteUpdate((to, from) => {
+  if (to.query.teamId === from.query.teamId) return true
+  return leaveUseCase()
+})
 
 async function ensureUseCasesLoaded() {
   if (!effectiveTeamId.value) return
@@ -1192,8 +1341,13 @@ async function ensureUseCasesLoaded() {
 }
 
 onMounted(async () => {
+  nowTimer = setInterval(() => {
+    now.value = Date.now()
+  }, 15_000)
   await ensureUseCasesLoaded()
 })
+
+onUnmounted(() => clearInterval(nowTimer))
 
 watch(
   () => effectiveTeamId.value,

@@ -104,13 +104,17 @@ export const lockDocumentSection = (
     requestBody
   )
 
+// handleNotFound: the caller handles a 404 itself, as the editor does when it releases the lock as the student leaves
+// and a teammate has deleted the document section meanwhile (utils/request.ts).
 export const unlockDocumentSection = (
   teamId: number,
   documentId: number,
-  documentSectionId: number
+  documentSectionId: number,
+  handleNotFound = false
 ) =>
   request.delete<any, LockDocumentSectionResponse>(
-    `${API.TEAM_DOCUMENTS}/${teamId}/documents/${documentId}/document-sections/${documentSectionId}/lock`
+    `${API.TEAM_DOCUMENTS}/${teamId}/documents/${documentId}/document-sections/${documentSectionId}/lock`,
+    { handleNotFound }
   )
 
 export const getUseCaseById = (teamId: number, useCaseId: number) =>
@@ -134,8 +138,11 @@ export const lockUseCase = (teamId: number, useCaseId: number, requestBody: UseC
     requestBody
   )
 
-export const unlockUseCase = (teamId: number, useCaseId: number) =>
-  request.delete<any, UseCaseLockResponse>(`${API.TEAM_DOCUMENTS}/${teamId}/use-cases/${useCaseId}/lock`)
+// handleNotFound: as for unlockDocumentSection, for a use case deleted while its editor was open.
+export const unlockUseCase = (teamId: number, useCaseId: number, handleNotFound = false) =>
+  request.delete<any, UseCaseLockResponse>(`${API.TEAM_DOCUMENTS}/${teamId}/use-cases/${useCaseId}/lock`, {
+    handleNotFound
+  })
 
 // The artifact of the team that holds an exact key, or no data when it is free (the key field's availability line).
 export const findArtifactKeyHolder = (teamId: number, artifactKey: string) =>

@@ -187,9 +187,9 @@ public class UseCaseService {
     }
 
     /**
-     * Gives the caller the use case lock until now plus the TTL ({@code ram.lock.default-lock-ttl}), or extends it to
-     * that time if the caller already holds it (BR-edit-lock-required). The holder can extend it again and again; see
-     * OI-68.
+     * Gives the caller the use case lock until now plus the TTL ({@code ram.lock.default-lock-ttl})
+     * (BR-edit-lock-required). A caller who already holds it gets it back unchanged: only a save renews a lock
+     * (BR-lock-expiry), so a second tab, or a retry after a lost reply, neither fails nor extends it.
      *
      * @throws SectionAlreadyLockedException (423) if someone else holds an unexpired lock; the message names them
      *                                       and the expiry
@@ -210,7 +210,6 @@ public class UseCaseService {
 
         if (useCaseLock.isLocked(now)) {
             if (useCaseLock.getLockedBy() != null && useCaseLock.getLockedBy().getId().equals(currentUserId)) {
-                useCaseLock.extend(expiresAt, now);
                 return useCaseLock;
             }
 
@@ -225,14 +224,19 @@ public class UseCaseService {
 
     /**
      * Releases the use case lock. An instructor may release anyone's lock, for example one a student left behind; a
-     * student only their own.
+     * student only their own. Releasing a lock no one holds (never taken, already released, or expired, which
+     * {@link #findUseCaseLock} has just cleared) succeeds and changes nothing, so an editor releasing the lock as its
+     * student leaves never meets a refusal because the lock expired a moment before.
      *
-     * @throws SectionUnlockNotAllowedException (403) if the caller is a student who does not hold the lock, including
-     *                                          when no one holds it
+     * @throws SectionUnlockNotAllowedException (403) if the caller is a student and someone else holds the lock
      * @throws ObjectNotFoundException          if the use case is not found, or belongs to another team
      */
     public void unlockUseCase(Integer teamId, Long useCaseId) {
         UseCaseLock useCaseLock = findUseCaseLock(teamId, useCaseId);
+        if (!useCaseLock.isLocked(Instant.now())) {
+            return;
+        }
+
         Integer currentUserId = this.userUtils.getUserId();
 
         if (this.userUtils.hasRole("ROLE_instructor")) {
@@ -265,7 +269,8 @@ public class UseCaseService {
      *                                       repeated id, or the other list's type); each is an input validation
      *                                       refusal, extension 7a
      * @throws OptimisticLockException       (409) if {@code expectedVersion} is stale
-     * @throws SectionLockRequiredException  (409) if no one holds the lock
+     * @throws SectionLockRequiredException  (409) if no one holds the lock, for example because the caller's lock
+     *                                       expired
      * @throws SectionAlreadyLockedException (423) if someone else holds it
      */
     public UseCase updateUseCase(Integer teamId, Long useCaseId, UseCase update, UseCaseReferences references, Integer expectedVersion) {
@@ -297,7 +302,7 @@ public class UseCaseService {
 
         Integer currentUserId = this.userUtils.getUserId();
         if (!lock.isLocked(now)) {
-            throw new SectionLockRequiredException("You must first lock this use case before updating it.");
+            throw new SectionLockRequiredException("You don't hold the lock on this use case (it may have expired), so your changes were not saved. Copy them, then lock it again.");
         }
 
         Integer ownerId = lock.getLockedBy() != null ? lock.getLockedBy().getId() : null;
@@ -345,6 +350,12 @@ public class UseCaseService {
         // Revise the main steps in place: submitted ids pair only with this use case's own steps, extensions and
         // extension steps, and anything unpaired becomes a new row (see UseCase.reviseMainSteps).
         oldUseCase.reviseMainSteps(update.getMainSteps());
+
+        // Every check has passed, the key rename's 11b recheck included, so the save renews the caller's lock (step 11,
+        // BR-lock-expiry), even when nothing changed: a student may click Save just to keep her lock. Taken at 3:00 and
+        // saved at 3:10, the lock now ends at 3:25. A refusal thrown above rolls back with the rest, so it renews
+        // nothing. The reply carries the lock, so the editor shows the new expiry.
+        lock.renew(now.plus(defaultLockTtl), now);
 
         return this.useCaseRepository.save(oldUseCase);
     }

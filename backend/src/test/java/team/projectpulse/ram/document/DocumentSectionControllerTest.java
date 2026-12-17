@@ -12,10 +12,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import jakarta.persistence.EntityManager;
 import team.projectpulse.AbstractIntegrationTest;
 import team.projectpulse.system.StatusCode;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -25,6 +30,9 @@ public class DocumentSectionControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    EntityManager entityManager;
 
     String adminBingyangToken; // Bingyang is the instructor of section 2
 
@@ -324,7 +332,7 @@ public class DocumentSectionControllerTest extends AbstractIntegrationTest {
         this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/2").contentType(MediaType.APPLICATION_JSON).content(json).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.CONFLICT))
-                .andExpect(jsonPath("$.message").value("You must first lock this document section before updating its content."));
+                .andExpect(jsonPath("$.message").value(NOT_LOCKED_MESSAGE));
     }
 
     @Test
@@ -532,6 +540,128 @@ public class DocumentSectionControllerTest extends AbstractIntegrationTest {
     /** Saves a LIST document section of team 1's document 1, sending these items, which the save ignores. */
     private JSONObject putSection(int documentSectionId, int version, JSONArray items, String token) throws Exception {
         JSONObject body = new JSONObject().put("type", "LIST").put("requirementArtifacts", items).put("version", version);
+        MvcResult result = this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/" + documentSectionId)
+                .contentType(MediaType.APPLICATION_JSON).content(body.toString()).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, token)).andReturn();
+        return new JSONObject(result.getResponse().getContentAsString());
+    }
+
+    // ---- Lock renewal on save and release on leaving (docs/design/doc.md, Tests) ----
+    // The seed has John holding the lock on section 1, team 1's SRS INTRODUCTION (RICH_TEXT), for the default 15 minutes.
+    // Section 2 is unlocked. A test moves a lock's expiry by a JPQL update, so no clock needs injecting.
+
+    private static final String NOT_LOCKED_MESSAGE = "You don't hold the lock on this section (it may have expired), so your changes were not saved. Copy them, then lock it again.";
+
+    @Test
+    void sectionSave_RenewsTheLock() throws Exception {
+        // John's lock ends 1 minute from now; his save moves it to about 15 minutes from now (UC-DOC-edit-document step 9).
+        setSectionLockExpiry(1, Instant.now().plus(Duration.ofMinutes(1)));
+        int version = fetchSectionVersion(1, 1, 1, this.studentJohnToken);
+
+        JSONObject saved = putRichText(1, version, "Renewed by this save.", this.studentJohnToken);
+
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        Instant replied = Instant.parse(saved.getJSONObject("data").getJSONObject("lock").getString("expiresAt"));
+        assertThat(replied).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+        assertThat(sectionLockExpiry(1)).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void sectionSave_UnchangedContent_RenewsTheLock() throws Exception {
+        // Resending the stored content changes nothing but still renews, so Save works as "keep my lock".
+        setSectionLockExpiry(1, Instant.now().plus(Duration.ofMinutes(1)));
+        JSONObject stored = fetchSection(1, this.studentJohnToken);
+
+        JSONObject saved = putRichText(1, stored.getInt("version"), stored.optString("content", null), this.studentJohnToken);
+
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        assertThat(sectionLockExpiry(1)).isAfter(Instant.now().plus(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void sectionSave_StaleVersion_DoesNotRenew() throws Exception {
+        Instant before = Instant.now().plus(Duration.ofMinutes(1));
+        setSectionLockExpiry(1, before);
+        int version = fetchSectionVersion(1, 1, 1, this.studentJohnToken);
+
+        JSONObject refused = putRichText(1, version - 1, "Saved from a stale editor.", this.studentJohnToken);
+
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.CONFLICT);
+        assertThat(sectionLockExpiry(1)).isCloseTo(before, within(Duration.ofMillis(1)));
+        assertThat(fetchSection(1, this.studentJohnToken).getJSONObject("lock").getBoolean("locked")).isTrue();
+    }
+
+    @Test
+    void sectionSave_ExpiredLock_RefusedAsNotLocked() throws Exception {
+        // Extension 9a: John's lock ended a minute ago; his save is refused and the content stays as it was.
+        JSONObject before = fetchSection(1, this.studentJohnToken);
+        setSectionLockExpiry(1, Instant.now().minus(Duration.ofMinutes(1)));
+
+        JSONObject refused = putRichText(1, before.getInt("version"), "Typed after the lock expired.", this.studentJohnToken);
+
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.CONFLICT);
+        assertThat(refused.getString("message")).isEqualTo(NOT_LOCKED_MESSAGE);
+        assertThat(fetchSection(1, this.studentJohnToken).optString("content", null)).isEqualTo(before.optString("content", null));
+    }
+
+    @Test
+    void sectionLock_ExpiredLockTakenByTeammate_FormerHolderSaveIsLocked() throws Exception {
+        setSectionLockExpiry(1, Instant.now().minus(Duration.ofMinutes(1)));
+        int version = fetchSectionVersion(1, 1, 1, this.studentJohnToken);
+
+        lockSectionAs(1, this.studentEricToken);
+        JSONObject refused = putRichText(1, version, "John's late save.", this.studentJohnToken);
+
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.LOCKED);
+    }
+
+    @Test
+    void sectionLock_AskedAgainByHolder_ExpiryUnchanged() throws Exception {
+        Instant before = Instant.now().plus(Duration.ofMinutes(1));
+        setSectionLockExpiry(1, before);
+
+        lockSectionAs(1, this.studentJohnToken);
+
+        assertThat(sectionLockExpiry(1)).isCloseTo(before, within(Duration.ofMillis(1)));
+    }
+
+    @Test
+    void sectionUnlock_NoOneHoldsIt_Succeeds() throws Exception {
+        // Section 2 was never locked; section 1's lock has expired. A student's release of either changes nothing.
+        setSectionLockExpiry(1, Instant.now().minus(Duration.ofMinutes(1)));
+
+        for (int documentSectionId : new int[]{2, 1}) {
+            this.mockMvc.perform(delete(this.baseUrl + "/teams/1/documents/1/document-sections/" + documentSectionId + "/lock").accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentEricToken))
+                    .andExpect(jsonPath("$.flag").value(true))
+                    .andExpect(jsonPath("$.code").value(StatusCode.SUCCESS));
+        }
+        assertThat(fetchSection(1, this.studentJohnToken).getJSONObject("lock").getBoolean("locked")).isFalse();
+    }
+
+    /** Moves the expiry of document section {@code documentSectionId}'s lock, then clears the context so requests reread it. */
+    private void setSectionLockExpiry(long documentSectionId, Instant expiresAt) {
+        this.entityManager.flush();
+        this.entityManager.createQuery("update DocumentSectionLock l set l.expiresAt = :expiresAt where l.documentSection.id = :id")
+                .setParameter("expiresAt", expiresAt).setParameter("id", documentSectionId).executeUpdate();
+        this.entityManager.clear();
+    }
+
+    /** The stored expiry of document section {@code documentSectionId}'s lock, read after a flush. */
+    private Instant sectionLockExpiry(long documentSectionId) {
+        this.entityManager.flush();
+        this.entityManager.clear();
+        return this.entityManager.createQuery("select l.expiresAt from DocumentSectionLock l where l.documentSection.id = :id", Instant.class)
+                .setParameter("id", documentSectionId).getSingleResult();
+    }
+
+    private JSONObject fetchSection(int documentSectionId, String token) throws Exception {
+        MvcResult result = this.mockMvc.perform(get(this.baseUrl + "/teams/1/documents/1/document-sections/" + documentSectionId)
+                .accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, token)).andReturn();
+        return new JSONObject(result.getResponse().getContentAsString()).getJSONObject("data");
+    }
+
+    /** Saves a RICH_TEXT document section of team 1's document 1. */
+    private JSONObject putRichText(int documentSectionId, int version, String content, String token) throws Exception {
+        JSONObject body = new JSONObject().put("type", "RICH_TEXT").put("content", content == null ? JSONObject.NULL : content).put("version", version);
         MvcResult result = this.mockMvc.perform(put(this.baseUrl + "/teams/1/documents/1/document-sections/" + documentSectionId)
                 .contentType(MediaType.APPLICATION_JSON).content(body.toString()).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, token)).andReturn();
         return new JSONObject(result.getResponse().getContentAsString());
