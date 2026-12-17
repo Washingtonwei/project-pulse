@@ -98,6 +98,16 @@
           <div v-if="!isNew && currentUseCase.createdAt" class="authorship">
             Created by {{ currentUseCase.createdBy?.name || 'unknown' }} on {{ formatTimestamp(currentUseCase.createdAt) }}
           </div>
+          <p
+            v-if="lockHint"
+            class="lock-hint"
+            :class="{
+              'lock-hint--warning': myLockExpiringSoon || myLockExpired,
+              'lock-hint--expired': myLockExpired
+            }"
+          >
+            {{ lockHint }}
+          </p>
           <el-alert v-if="lockInfo?.locked && !isNew" type="warning" show-icon class="lock-alert">
             <template #title>
               Use case locked by {{ lockInfo.lockedBy?.name || 'another user' }}
@@ -642,6 +652,54 @@ const canUnlock = computed(() =>
 )
 const canEdit = computed(() => Boolean(isNew.value || holdsLock.value))
 const canSave = computed(() => Boolean(isNew.value || (selectedUseCaseId.value && holdsLock.value)))
+
+// How long before the lock's expiry the student is told to save. With the 15-second tick, a lock expiring at 3:45 PM
+// is first reported at some moment between 3:43:00 and 3:43:15 PM.
+const LOCK_WARNING_MS = 2 * 60 * 1000
+
+// Whether this user's unexpired lock expires within LOCK_WARNING_MS. A save renews it, so the warning says to save.
+const myLockExpiringSoon = computed(() => {
+  const expiresAt = lockInfo.value?.expiresAt
+  if (!lockedByMe.value || !expiresAt || myLockExpired.value) return false
+  const expiry = Date.parse(expiresAt)
+  return !Number.isNaN(expiry) && expiry - now.value <= LOCK_WARNING_MS
+})
+
+function formatClockTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+}
+
+// One line telling the student what to do next with the lock (BR-edit-lock-required), and that it expired (11a1). A
+// use case a teammate holds gets no line, since the lock alert already names who holds it and until when, and neither
+// does a new use case, which needs no lock until its first save (UC-DOC-create-use-case).
+const lockHint = computed(() => {
+  if (isNew.value || !selectedUseCaseId.value) return ''
+  if (!lockInfo.value?.locked) return 'To edit this use case, click Lock. Only one teammate can edit it at a time.'
+  if (!lockedByMe.value) return ''
+  if (myLockExpired.value) return "Your lock has expired, so Save won't work. Copy any unsaved changes, then click Lock."
+  if (!lockInfo.value.expiresAt) return "You're editing this use case. Click Unlock when you're done."
+  const until = formatClockTime(lockInfo.value.expiresAt)
+  if (myLockExpiringSoon.value) return `Your lock expires at ${until}. Save now to keep it.`
+  return `You're editing this use case. Your lock expires at ${until}, and each save renews it. Click Unlock when you're done.`
+})
+
+// Names the lock that is about to expire, or '' when none is: "7@2026-12-15T21:45:00Z" for use case 7's lock that ends
+// at 3:45 PM Central. A watcher fires only when this changes, so each lock pops its warning once, when it enters the
+// last two minutes; a lock renewed later gets a new expiry, hence a new name and a new warning.
+const expiringLockName = computed(() =>
+  myLockExpiringSoon.value && selectedUseCaseId.value ? `${selectedUseCaseId.value}@${lockInfo.value?.expiresAt}` : ''
+)
+
+watch(expiringLockName, (name) => {
+  if (!name || !lockInfo.value?.expiresAt) return
+  const title = currentUseCase.value.title || 'this use case'
+  ElMessage.warning({
+    message: `Your lock on ${title} expires at ${formatClockTime(lockInfo.value.expiresAt)}. Save now to keep it.`,
+    duration: 10_000
+  })
+})
 
 // The form as last loaded or saved, to tell unsaved changes from none (extension 6a). The lock is left out, since
 // taking or refreshing it is not a change, and the business rules are compared as a set, since the form re-sorts them
@@ -1450,6 +1508,20 @@ watch(
 
 .usecase-form {
   margin-bottom: 12px;
+}
+
+.lock-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.lock-hint--warning {
+  color: #b45309;
+}
+
+.lock-hint--expired {
+  font-weight: 600;
 }
 
 .lock-alert {
