@@ -899,7 +899,10 @@ async function leaveSection(): Promise<boolean> {
         'Unsaved changes',
         { confirmButtonText: 'Leave', cancelButtonText: 'Stay', type: 'warning' }
       )
-        .then(() => true)
+        .then(() => {
+          savedContent.value = draftContent.value
+          return true
+        })
         .catch(() => false)
     }
     // Save is the confirm button and Discard the cancel button; closing the box (its X or Esc) is Stay.
@@ -913,17 +916,23 @@ async function leaveSection(): Promise<boolean> {
     if (choice === 'stay') return false
     if (choice === 'save' && !(await saveSection())) return false
   }
+  // She is going: whatever was unsaved has been saved, discarded or left behind.
+  savedContent.value = draftContent.value
   if (holdsLock.value) await releaseLock(section)
   return true
 }
 
 // Releases the student's lock as she leaves. A failure does not keep her: the lock then waits out its expiry. A section
 // a teammate deleted meanwhile answers 404, which is not worth a Not Found page; any other failure has had its toast.
+// The lock is marked released on screen before the request, and the draft settled above, so a second leave check finds
+// nothing to ask and nothing to release. That matters when the release fails with a redirect: John's login token has
+// expired, the release gets 401, the interceptor sends him to the login page, and that navigation runs leaveSection
+// again, which now lets it through instead of releasing again, failing again and redirecting again without end.
 async function releaseLock(section: RequirementDocumentSection) {
   if (!effectiveTeamId.value || !documentId.value) return
+  section.lock = { locked: false, documentSectionId: section.id }
   try {
     await unlockDocumentSection(effectiveTeamId.value, documentId.value, section.id, true)
-    section.lock = { locked: false, documentSectionId: section.id }
   } catch {
     // The student still goes; see above.
   }

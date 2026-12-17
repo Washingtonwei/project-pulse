@@ -784,5 +784,6 @@ All integration tests flush, clear, and read the database with native SQL, becau
 - `label` and `resumeStepNo` are stored but no DTO or screen uses them.
 - With `@OrderColumn`, Hibernate rewrites every child's position on any insert, remove or move. That is fine at use case size; it would matter for long lists such as comment threads.
 - **A release on leaving can still meet a 403**, when the browser's clock runs ahead of the server's and a teammate took the expired lock in that gap; the app then shows the Forbidden page. Accepted as rare.
+- **Leaving while a Lock request is in flight** leaves that lock held: the student clicks Lock, then another document section or use case before the reply arrives, so the leave check sees no lock to release, and the lock the server then grants waits out its expiry, as after a closed browser. Accepted: the window is the length of one request, and closing it would mean tracking the lock request as the save is tracked.
 - **The use case editor shows only "Expires at"**, without the document editor's hint line and expiry warning. A follow-up, not part of this redesign.
 - **The Home card names 15 minutes**, the default TTL. If a deployment sets another `ram.lock.default-lock-ttl`, the card is wrong there; the editor's hints name no number.

@@ -1282,7 +1282,10 @@ async function leaveUseCase(): Promise<boolean> {
         'Unsaved changes',
         { confirmButtonText: 'Leave', cancelButtonText: 'Stay', type: 'warning' }
       )
-        .then(() => true)
+        .then(() => {
+          savedSnapshot.value = formSnapshot(currentUseCase.value)
+          return true
+        })
         .catch(() => false)
     }
     // Save is the confirm button and Discard the cancel button; closing the box (its X or Esc) is Stay.
@@ -1297,17 +1300,23 @@ async function leaveUseCase(): Promise<boolean> {
     if (choice === 'stay') return false
     if (choice === 'save' && !(await saveUseCase())) return false
   }
+  // She is going: whatever was unsaved has been saved, discarded or left behind.
+  savedSnapshot.value = formSnapshot(currentUseCase.value)
   if (holdsLock.value) await releaseLock(useCaseId)
   return true
 }
 
 // Releases the student's lock as she leaves. A failure does not keep her: the lock then waits out its expiry. A use case
 // a teammate deleted meanwhile answers 404, which is not worth a Not Found page; any other failure has had its toast.
+// The lock is marked released on screen before the request, and the form settled above, so a second leave check finds
+// nothing to ask and nothing to release. That matters when the release fails with a redirect: John's login token has
+// expired, the release gets 401, the interceptor sends him to the login page, and that navigation runs leaveUseCase
+// again, which now lets it through instead of releasing again, failing again and redirecting again without end.
 async function releaseLock(useCaseId: number) {
   if (!effectiveTeamId.value) return
+  currentUseCase.value = { ...currentUseCase.value, lock: null }
   try {
     await unlockUseCase(effectiveTeamId.value, useCaseId, true)
-    currentUseCase.value = { ...currentUseCase.value, lock: null }
   } catch {
     // The student still goes; see above.
   }
