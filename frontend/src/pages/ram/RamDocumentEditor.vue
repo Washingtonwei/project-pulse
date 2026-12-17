@@ -29,6 +29,7 @@
         </template>
 
         <el-menu
+          ref="sectionMenu"
           class="section-menu"
           :default-active="String(selectedSectionId)"
           @select="handleSelect"
@@ -414,8 +415,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox, type MenuInstance } from 'element-plus'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -496,6 +497,12 @@ const sectionLoading = ref(false)
 // The rich text content is a draft until the section is saved. The list of requirement artifacts is not: it mirrors the
 // server, since each create and edit is stored at once through the artifact endpoints (UC-DOC-edit-document).
 const draftContent = ref('')
+// The content as last loaded or saved, to tell unsaved changes from none (extension 6a).
+const savedContent = ref('')
+const hasUnsavedChanges = computed(
+  () => selectedSection.value?.type === 'RICH_TEXT' && draftContent.value !== savedContent.value
+)
+const sectionMenu = ref<MenuInstance>()
 const draftArtifacts = ref<RequirementArtifactSummary[]>([])
 const savingArtifact = ref(false)
 // The id of the item whose Remove is running: its button shows a spinner, and every Remove waits (UC-ART-delete-artifact).
@@ -573,18 +580,7 @@ const lockedByMe = computed(() => {
   return lockInfo.value.lockedBy?.id === currentUserId.value
 })
 
-// Determine if the current user can lock, unlock, or edit the selected section based on its lock status and ownership
-const canLock = computed(() => Boolean(selectedSection.value && !lockInfo.value?.locked))
-const canUnlock = computed(() =>
-  Boolean(
-    selectedSection.value &&
-      lockInfo.value?.locked &&
-      (lockedByMe.value || isInstructor.value)
-  )
-)
-const canEdit = computed(() => Boolean(selectedSection.value && lockedByMe.value))
-
-// The current time, ticked every 15 seconds while the editor is open, so the hint below notices a lock that is about to
+// The current time, ticked every 15 seconds while the editor is open, so the editor notices a lock that is about to
 // run out, or has.
 const now = ref(Date.now())
 let nowTimer: ReturnType<typeof setInterval> | undefined
@@ -593,10 +589,9 @@ let nowTimer: ReturnType<typeof setInterval> | undefined
 // is first reported at some moment between 3:43:00 and 3:43:15 PM.
 const LOCK_WARNING_MS = 2 * 60 * 1000
 
-// Whether the lock this user holds has passed its expiry (BR-lock-expiry). The lock shown is what the server sent when
-// the section was loaded, so nothing else here notices the expiry: a student who locks at 3:30 PM and is still typing
-// at 3:46 PM sees an editor that looks editable, while the server now refuses Save. Only the hint changes; canEdit,
-// the buttons and the draft are left as they are.
+// Whether the lock this user holds has passed its expiry (BR-lock-expiry), going by the expiresAt the server last sent
+// (on load, lock, or save) and the 15-second tick. A student who locks at 3:30 PM and does not save sees it expire
+// between 3:45:00 and 3:45:15 PM. The server has no timer either: it clears the lock the next time anyone reads it.
 const myLockExpired = computed(() => {
   const expiresAt = lockInfo.value?.expiresAt
   if (!lockedByMe.value || !expiresAt) return false
@@ -604,8 +599,25 @@ const myLockExpired = computed(() => {
   return !Number.isNaN(expiry) && expiry <= now.value
 })
 
-// Whether the lock this user holds expires within LOCK_WARNING_MS but has not yet expired. Saving stores the text but
-// does not renew the lock, so the warning says how to keep writing after it ends.
+// Whether this user holds an unexpired lock. An expired lock of one's own counts as no lock: Lock is offered again,
+// Unlock and Save are not, and the editor turns read-only, keeping the draft on screen to copy.
+const holdsLock = computed(() => lockedByMe.value && !myLockExpired.value)
+
+// Determine if the current user can lock, unlock, or edit the selected section based on its lock status and ownership
+const canLock = computed(() =>
+  Boolean(selectedSection.value && (!lockInfo.value?.locked || myLockExpired.value))
+)
+const canUnlock = computed(() =>
+  Boolean(
+    selectedSection.value &&
+      lockInfo.value?.locked &&
+      !myLockExpired.value &&
+      (lockedByMe.value || isInstructor.value)
+  )
+)
+const canEdit = computed(() => Boolean(selectedSection.value && holdsLock.value))
+
+// Whether this user's unexpired lock expires within LOCK_WARNING_MS. A save renews it, so the warning says to save.
 const myLockExpiringSoon = computed(() => {
   const expiresAt = lockInfo.value?.expiresAt
   if (!lockedByMe.value || !expiresAt || myLockExpired.value) return false
@@ -633,19 +645,19 @@ const lockHint = computed(() => {
   if (!lockedByMe.value) return ''
   if (myLockExpired.value) {
     return richText
-      ? "Your lock has expired, so Save won't work. Copy any unsaved text, then click Unlock and Lock again."
-      : 'Your lock has expired. Click Unlock, then Lock again to keep working.'
+      ? "Your lock has expired, so Save won't work. Copy any unsaved text, then click Lock."
+      : 'Your lock has expired. Click Lock to keep working.'
   }
   const until = lockInfo.value.expiresAt
     ? ` Your lock expires at ${formatClockTime(lockInfo.value.expiresAt)}.`
     : ''
   if (myLockExpiringSoon.value) {
     return richText
-      ? `${until.trim()} Save now; to keep writing after that, click Unlock and then Lock.`
-      : `${until.trim()} To keep working after that, click Unlock and then Lock.`
+      ? `${until.trim()} Save now to keep it.`
+      : `${until.trim()} After that, click Lock to keep working.`
   }
   return richText
-    ? `You're editing this section.${until} Save often, and click Unlock when you're done.`
+    ? `You're editing this section.${until.replace(/\.$/, ', and each save renews it.')} Click Unlock when you're done.`
     : `You're editing this section.${until} Each requirement is saved as you add or edit it; click Unlock when you're done.`
 })
 
@@ -660,7 +672,7 @@ const expiringLockName = computed(() =>
 
 watch(expiringLockName, (name) => {
   if (!name || !selectedSection.value || !lockInfo.value?.expiresAt) return
-  const action = selectedSection.value.type === 'RICH_TEXT' ? ' Save now.' : ''
+  const action = selectedSection.value.type === 'RICH_TEXT' ? ' Save now to keep it.' : ''
   ElMessage.warning({
     message: `Your lock on ${selectedSection.value.title} expires at ${formatClockTime(lockInfo.value.expiresAt)}.${action}`,
     duration: 10_000
@@ -714,9 +726,16 @@ async function loadSection(sectionId: number) {
   }
 }
 
-// Update the selected section ID when a section is clicked in the sidebar menu
-function handleSelect(id: string) {
+// Selecting another section in the sidebar menu leaves this one (UC-DOC-edit-document steps 10 and 11, extension 6a):
+// unsaved changes are asked about and the lock is released before the next section loads. If the student stays, the
+// menu goes back to highlighting the section she is still on.
+async function handleSelect(id: string) {
   const sectionId = Number(id)
+  if (sectionId === selectedSectionId.value) return
+  if (!(await leaveSection())) {
+    if (selectedSectionId.value !== null) sectionMenu.value?.updateActiveIndex(String(selectedSectionId.value))
+    return
+  }
   selectedSectionId.value = sectionId
   loadSection(sectionId)
 }
@@ -730,7 +749,12 @@ watch(selectedSection, (section) => {
   draftContent.value = section.content || ''
   if (section.type === 'RICH_TEXT' && editor.value) {
     editor.value.commands.setContent(draftContent.value, false)
+    // Read the content back as the editor holds it, so Tiptap's own normalization (for example "Intro" becoming
+    // "<p>Intro</p>") never looks like an unsaved change.
+    draftContent.value = editor.value.getHTML()
   }
+  // The snapshot unsaved changes are measured against, taken whenever the section is loaded, locked or saved.
+  savedContent.value = draftContent.value
   draftArtifacts.value = (section.requirementArtifacts || []).map((artifact) => ({ ...artifact }))
 })
 
@@ -786,25 +810,40 @@ async function lockSection() {
   }
 }
 
+// Unlock finishes the edit (steps 10 and 11). The student's own lock goes through the same check as leaving, so unsaved
+// changes are asked about first; Discard then drops the draft, since the section reloads from the server. An
+// instructor releasing a teammate's lock just releases it.
 async function unlockSection() {
   if (!effectiveTeamId.value || !documentId.value || !selectedSection.value) return
+  const sectionId = selectedSection.value.id
   unlocking.value = true
   try {
-    await unlockDocumentSection(effectiveTeamId.value, documentId.value, selectedSection.value.id)
-    const refreshed = await getDocumentSectionLock(
-      effectiveTeamId.value,
-      documentId.value,
-      selectedSection.value.id
-    )
-    selectedSection.value.lock = refreshed.data
+    if (lockedByMe.value) {
+      if (!(await leaveSection())) return
+    } else {
+      await unlockDocumentSection(effectiveTeamId.value, documentId.value, sectionId)
+    }
+    await loadSection(sectionId)
     ElMessage.success('Section unlocked')
   } finally {
     unlocking.value = false
   }
 }
 
-async function saveSection() {
-  if (!effectiveTeamId.value || !documentId.value || !selectedSection.value) return
+// The save in flight, if any, so leaving waits for it instead of releasing the lock under it.
+let inFlightSave: Promise<boolean> | null = null
+
+// Saves the section's content (step 9) and says whether it was stored. The reply carries the lock, renewed by the save.
+function saveSection(): Promise<boolean> {
+  if (inFlightSave) return inFlightSave
+  inFlightSave = storeSection().finally(() => {
+    inFlightSave = null
+  })
+  return inFlightSave
+}
+
+async function storeSection(): Promise<boolean> {
+  if (!effectiveTeamId.value || !documentId.value || !selectedSection.value) return false
   saving.value = true
   try {
     const payload: UpdateDocumentSectionRequest = {
@@ -827,16 +866,76 @@ async function saveSection() {
       if (index >= 0) document.value.sections[index] = updated
     }
     ElMessage.success('Section saved')
+    return true
   } catch (error: any) {
-    if (error?.response?.status === 409) {
-      await loadSection(selectedSection.value.id)
-      return
+    // A refused save (409: a stale version, or no lock, for example an expired one; 423: a teammate holds the lock)
+    // refreshes only the lock, never the content, so the student's draft stays on screen to copy (9a1). The server's
+    // message has been shown already.
+    const status = error?.response?.status
+    if (status === 409 || status === 423) {
+      const refreshed = await getDocumentSectionLock(effectiveTeamId.value, documentId.value, selectedSection.value.id)
+      selectedSection.value.lock = refreshed.data
     }
-    throw error
+    return false
   } finally {
     saving.value = false
   }
 }
+
+// Leaving the section, or finishing it with Unlock (steps 10 and 11, extension 6a), as the design's "Leaving an editor"
+// flowchart has it. Resolves true when the student may go, with her lock released; false when she stays.
+//   - nothing unsaved: the lock, if she holds it, is released, and she goes.
+//   - unsaved and she holds the lock: Save (then go, or stay if the save is refused), Discard (go), or Stay.
+//   - unsaved and no lock (it expired, or her other tab released it): a save would be refused, so Leave or Stay.
+// A list section's items are stored as they are made, so it never has unsaved changes.
+async function leaveSection(): Promise<boolean> {
+  const section = selectedSection.value
+  if (!section) return true
+  if (inFlightSave) await inFlightSave
+  if (hasUnsavedChanges.value) {
+    if (!holdsLock.value) {
+      return ElMessageBox.confirm(
+        "You no longer hold the lock, so these changes can't be saved. Leave without them?",
+        'Unsaved changes',
+        { confirmButtonText: 'Leave', cancelButtonText: 'Stay', type: 'warning' }
+      )
+        .then(() => true)
+        .catch(() => false)
+    }
+    // Save is the confirm button and Discard the cancel button; closing the box (its X or Esc) is Stay.
+    const choice = await ElMessageBox.confirm(
+      `You have unsaved changes to ${section.title}. Save them before you leave?`,
+      'Unsaved changes',
+      { confirmButtonText: 'Save', cancelButtonText: 'Discard', distinguishCancelAndClose: true, type: 'warning' }
+    )
+      .then(() => 'save')
+      .catch((action) => (action === 'cancel' ? 'discard' : 'stay'))
+    if (choice === 'stay') return false
+    if (choice === 'save' && !(await saveSection())) return false
+  }
+  if (holdsLock.value) await releaseLock(section)
+  return true
+}
+
+// Releases the student's lock as she leaves. A failure does not keep her: the lock then waits out its expiry. A section
+// a teammate deleted meanwhile answers 404, which is not worth a Not Found page; any other failure has had its toast.
+async function releaseLock(section: RequirementDocumentSection) {
+  if (!effectiveTeamId.value || !documentId.value) return
+  try {
+    await unlockDocumentSection(effectiveTeamId.value, documentId.value, section.id, true)
+    section.lock = { locked: false, documentSectionId: section.id }
+  } catch {
+    // The student still goes; see above.
+  }
+}
+
+// Going to another page (the back arrow included) leaves the section; so does the same page with another document or,
+// for an instructor, another team in the route.
+onBeforeRouteLeave(() => leaveSection())
+onBeforeRouteUpdate((to, from) => {
+  if (to.params.documentId === from.params.documentId && to.query.teamId === from.query.teamId) return true
+  return leaveSection()
+})
 
 function emptyArtifactDraft(type: string): RequirementArtifactSummary {
   return { type, artifactKey: '', title: '', content: '', priority: 'MEDIUM', notes: '' }
