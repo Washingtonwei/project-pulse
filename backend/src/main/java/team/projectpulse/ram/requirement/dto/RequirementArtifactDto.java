@@ -33,7 +33,8 @@ public record RequirementArtifactDto(
         RequirementArtifactType type,
         String artifactKey,
         @NotBlank(message = "Requirement artifact title must not be empty")
-        @Size(max = 255, message = "Requirement artifact title must be at most 255 characters")
+        // "Title", not "requirement artifact title": the glossary routes take this DTO too, and there it is a term.
+        @Size(max = 1000, message = "Title must be at most 1,000 characters.")
         String title,
         @NotBlank(message = "Requirement artifact content must not be empty")
         String content,

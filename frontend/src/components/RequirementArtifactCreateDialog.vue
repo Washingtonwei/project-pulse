@@ -9,7 +9,7 @@
         </el-radio-group>
       </el-form-item>
       <el-form-item label="Title" prop="title">
-        <el-input v-model="draft.title" maxlength="255" />
+        <el-input v-model="draft.title" maxlength="1000" show-word-limit />
       </el-form-item>
       <el-form-item label="Content" prop="content">
         <el-input v-model="draft.content" type="textarea" :autosize="{ minRows: 3 }" />

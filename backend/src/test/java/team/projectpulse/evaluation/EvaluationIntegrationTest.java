@@ -164,6 +164,8 @@ public class EvaluationIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.flag").value(false))
                 .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                // The message states both reasons, sorted by field, so the toast says what is wrong (docs/design/art.md, Title length).
+                .andExpect(jsonPath("$.message").value("private comment must be at most 255 characters. public comment must be at most 255 characters."))
                 .andExpect(jsonPath("$.data.publicComment").value("public comment must be at most 255 characters."))
                 .andExpect(jsonPath("$.data.privateComment").value("private comment must be at most 255 characters."));
     }

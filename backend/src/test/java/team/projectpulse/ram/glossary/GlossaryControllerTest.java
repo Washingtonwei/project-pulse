@@ -212,6 +212,55 @@ class GlossaryControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addGlossaryTerm_Extension4a_TermTooLong() throws Exception {
+        // A term is at most 1,000 characters, the limit every artifact title shares (docs/design/art.md, Title length).
+        String url = this.baseUrl + "/teams/1/glossary-terms";
+        String tooLong = termBody("GLO-too-long", "t".repeat(1001), "A term past the limit.");
+        this.mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(tooLong).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("Title must be at most 1,000 characters."))
+                .andExpect(jsonPath("$.data.title").value("Title must be at most 1,000 characters."));
+
+        String atTheLimit = termBody("GLO-at-the-limit", "t".repeat(1000), "A term at the limit.");
+        this.mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(atTheLimit).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andExpect(jsonPath("$.data.title").value("t".repeat(1000)));
+    }
+
+    @Test
+    void renameGlossaryTerm_Extension4b_TermTooLong() throws Exception {
+        long team1GlossaryTermId = fetchTeam1GlossaryTermId();
+        JSONObject term = fetchGlossaryTerm(1, team1GlossaryTermId, this.studentJohnToken);
+        String url = this.baseUrl + "/teams/1/glossary-terms/" + team1GlossaryTermId + "/rename";
+
+        // 4b: a new name past 1,000 characters is refused, and the term keeps its name and version.
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(renameBody(term, "r".repeat(1001), term.getInt("version"))).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(false))
+                .andExpect(jsonPath("$.code").value(StatusCode.INVALID_ARGUMENT))
+                .andExpect(jsonPath("$.message").value("Title must be at most 1,000 characters."));
+        JSONObject unchanged = fetchGlossaryTerm(1, team1GlossaryTermId, this.studentJohnToken);
+        assertThat(unchanged.getString("title")).isEqualTo(term.getString("title"));
+        assertThat(unchanged.getInt("version")).isEqualTo(term.getInt("version"));
+
+        // 1,000 characters renames it.
+        this.mockMvc.perform(patch(url).contentType(MediaType.APPLICATION_JSON).content(renameBody(term, "r".repeat(1000), term.getInt("version"))).accept(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andExpect(jsonPath("$.flag").value(true))
+                .andExpect(jsonPath("$.data.title").value("r".repeat(1000)));
+    }
+
+    private static String termBody(String artifactKey, String term, String definition) throws Exception {
+        return new JSONObject().put("type", "GLOSSARY_TERM").put("artifactKey", artifactKey).put("title", term)
+                .put("content", definition).put("notes", "").toString();
+    }
+
+    /** The body the rename dialog sends: the new name, the current key and definition, and the version it read. */
+    private static String renameBody(JSONObject term, String newName, int version) throws Exception {
+        return new JSONObject().put("type", "GLOSSARY_TERM").put("artifactKey", term.getString("artifactKey"))
+                .put("title", newName).put("content", term.getString("content")).put("version", version).toString();
+    }
+
+    @Test
     void renameGlossaryTerm_StaleVersion() throws Exception {
         long team1GlossaryTermId = fetchTeam1GlossaryTermId();
         JSONObject term = fetchGlossaryTerm(1, team1GlossaryTermId, this.studentJohnToken);

@@ -15,6 +15,9 @@ public record UseCaseDto(
         Long id,
         String artifactKey,
         @NotEmpty(message = "Use case title must not be empty.")
+        // The limit every artifact title shares; the title is stored on the use case's artifact (docs/design/art.md,
+        // Title length). Without it, a title past the column's size failed at the INSERT as a 500.
+        @Size(max = 1000, message = "Use case title must be at most 1,000 characters.")
         String title,
         @NotEmpty(message = "Use case description must not be empty.")
         String description,

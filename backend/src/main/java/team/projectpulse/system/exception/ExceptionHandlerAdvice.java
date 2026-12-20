@@ -14,7 +14,6 @@ import org.springframework.security.authentication.InsufficientAuthenticationExc
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.validation.FieldError;
-import org.springframework.validation.ObjectError;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -25,9 +24,11 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.HashMap;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ExceptionHandlerAdvice {
@@ -51,22 +52,42 @@ public class ExceptionHandlerAdvice {
     }
 
     /**
-     * This handles invalid inputs.
-     *
-     * @param ex
-     * @return
+     * A request body that fails {@code @Valid}: a 400 whose {@code message} states every reason, so the toast tells the
+     * student what is wrong and where (UC-ART-create-artifact 4a1, UC-ART-edit-artifact 6a1), and whose {@code data}
+     * maps each field to one reason. See docs/design/art.md, Title length.
+     * <p>
+     * The reasons are sorted by field path, then by reason, so the answer never depends on the order the validator
+     * reports them. A requirement artifact sent with a blank type, title and content:
+     * <pre>
+     * message: "Requirement artifact content must not be empty. Requirement artifact title must not be empty.
+     *           Requirement artifact type must not be null."
+     * data:    {"content": "Requirement artifact content must not be empty", "title": "...", "type": "..."}
+     * </pre>
+     * A reason gets a closing period if it has none, and a reason given twice is stated once. When one field fails
+     * two checks (a title of 1,001 spaces is both blank and too long), {@code message} states both and {@code data}
+     * keeps the first in that order.
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Result handleValidationException(MethodArgumentNotValidException ex) {
-        List<ObjectError> errors = ex.getBindingResult().getAllErrors();
-        Map<String, String> map = new HashMap<>(errors.size());
-        errors.forEach((error) -> {
-            String key = ((FieldError) error).getField();
-            String val = error.getDefaultMessage();
-            map.put(key, val);
-        });
-        return new Result(false, StatusCode.INVALID_ARGUMENT, "Provided arguments are invalid, see data for details.", map);
+        List<FieldError> errors = ex.getBindingResult().getAllErrors().stream()
+                .map(error -> (FieldError) error)
+                .sorted(Comparator.comparing(FieldError::getField)
+                        .thenComparing(error -> String.valueOf(error.getDefaultMessage())))
+                .toList();
+        Map<String, String> reasons = new LinkedHashMap<>();
+        errors.forEach(error -> reasons.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        String message = errors.stream()
+                .map(error -> asSentence(String.valueOf(error.getDefaultMessage())))
+                .distinct()
+                .collect(Collectors.joining(" "));
+        return new Result(false, StatusCode.INVALID_ARGUMENT, message, reasons);
+    }
+
+    // "Username must not be empty" becomes "Username must not be empty."; a reason that already ends with a period is
+    // kept as it is. 25 of the validation messages have no period, and the joined message needs one between reasons.
+    private static String asSentence(String reason) {
+        return reason.endsWith(".") ? reason : reason + ".";
     }
 
     @ExceptionHandler({UsernameNotFoundException.class, BadCredentialsException.class})

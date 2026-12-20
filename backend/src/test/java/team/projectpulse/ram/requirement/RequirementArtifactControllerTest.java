@@ -427,10 +427,36 @@ public class RequirementArtifactControllerTest extends AbstractIntegrationTest {
         assertThat(errors.has("type")).as(errors.toString()).isTrue();
         assertThat(errors.has("title")).as(errors.toString()).isTrue();
         assertThat(errors.has("content")).as(errors.toString()).isTrue();
+        // 4a1, the nature and location of the error: the message the toast shows names every reason, in field order.
+        assertThat(refused.getString("message")).isEqualTo("Requirement artifact content must not be empty. "
+                + "Requirement artifact title must not be empty. Requirement artifact type must not be null.");
 
-        JSONObject tooLong = create(1, item("FUNCTIONAL_REQUIREMENT", "x".repeat(256), "Content."), this.studentJohnToken);
+        // The limit is 1,000 characters (docs/design/art.md, Title length); it was 255 until issue #225.
+        JSONObject tooLong = create(1, item("FUNCTIONAL_REQUIREMENT", "x".repeat(1001), "Content."), this.studentJohnToken);
         assertThat(tooLong.getInt("code")).isEqualTo(StatusCode.INVALID_ARGUMENT);
-        assertThat(tooLong.getJSONObject("data").has("title")).isTrue();
+        assertThat(tooLong.getJSONObject("data").getString("title")).isEqualTo("Title must be at most 1,000 characters.");
+        assertThat(tooLong.getString("message")).isEqualTo("Title must be at most 1,000 characters.");
+    }
+
+    @Test
+    void createArtifact_TitleOfOneThousandCharacters_Saved() throws Exception {
+        // A success metric's title is "the indicator and the target, by when" (VISION_SCOPE.yml), often a long sentence.
+        String title = "On-time submission of weekly activity reports rises by 20% within one term. ".repeat(14).substring(0, 1000);
+        JSONObject created = create(1, item("SUCCESS_METRIC", title, "Source: the system's submission records."), this.studentJohnToken);
+        assertThat(created.getBoolean("flag")).as(created.toString()).isTrue();
+        assertThat(created.getJSONObject("data").getString("title")).isEqualTo(title);
+    }
+
+    @Test
+    void updateArtifact_Extension6a_TitleTooLong_Refused() throws Exception {
+        int version = artifactVersion(9);
+        String titleBefore = this.requirementArtifactRepository.findById(9L).orElseThrow().getTitle();
+
+        JSONObject refused = update(9, item("FUNCTIONAL_REQUIREMENT", "x".repeat(1001), "The system shall let users sign in.").put("version", version), this.studentJohnToken);
+        assertThat(refused.getInt("code")).isEqualTo(StatusCode.INVALID_ARGUMENT);
+        assertThat(refused.getString("message")).isEqualTo("Title must be at most 1,000 characters.");
+        assertThat(this.requirementArtifactRepository.findById(9L).orElseThrow().getTitle()).isEqualTo(titleBefore);
+        assertThat(artifactVersion(9)).isEqualTo(version);
     }
 
     @Test
