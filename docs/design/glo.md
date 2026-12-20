@@ -102,6 +102,8 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 | UC-GLO-create-term, key | integration | A term sent with `GLO-peer-evaluation` is stored with that key |
 | UC-GLO-create-term, 4a | integration | A missing key, `GLO-Peer`, and `FR-peer` are each refused with 400; nothing is stored |
 | UC-GLO-create-term, 4b | integration | A key another artifact of the team holds is refused with 400 naming it |
+| UC-GLO-create-term, title length (4a) | integration | A 1,001-character term is refused with 400 keyed to `title`; a 1,000-character term is stored ([art.md, Title length](art.md#title-length)) |
+| UC-GLO-rename-term, title length (4b) | integration | A 1,001-character new term name is refused with 400 and the term is unchanged; 1,000 characters renames it |
 | UC-GLO-rename-term, key kept | integration | A new term name with the current key renames the term and keeps the key |
 | UC-GLO-rename-term, key renamed (4b, 4c) | integration | A free new key is stored; a malformed one and a held one are refused, and the term's name and key are both unchanged |
 | UC-GLO-edit-term-definition, main | integration | A new definition and notes sent with the current version are stored and returned with the next version; the body's type, key and title are ignored |
@@ -117,3 +119,13 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 - **The rest of UC-GLO-rename-term is not built:** the reference preview (steps 5 and 7) and the term-name uniqueness check (4a). Out of scope here; the key work does not depend on them.
 - **UC-GLO-edit-term-definition, where the code departs from the spec:**
   - Steps 6 to 8 (validate, show, confirm) are one Save click; no validation rule is stated for Definition, so 6a has nothing to check.
+
+## Pending redesign
+
+### UC-GLO-create-term
+
+- **Trigger and changes:** spec PR #226 (issue #225): a term is at most 1,000 characters (4a). The limit, the 400's message and the counter on the new term field are the shared change in [art.md, Title length](art.md#title-length); the glossary routes already take `RequirementArtifactDto`, so nothing glossary-specific changes on the server. No test asserts the old limit.
+
+### UC-GLO-rename-term
+
+- **Trigger and changes:** as UC-GLO-create-term, for the new term name (4b), with the counter on the rename field. No test asserts the old limit.

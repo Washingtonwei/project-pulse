@@ -3,7 +3,7 @@
 > Realizes: UC-ART-create-artifact, UC-ART-edit-artifact (the artifact key rename), UC-ART-delete-artifact, and the artifact key machinery that UC-GLO-create-term, UC-GLO-rename-term, UC-DOC-create-use-case and UC-DOC-edit-use-case use, and the version check every RAM save shares (DI-concurrency-control, its version half; see [Version checks](#version-checks))
 > Depends on: BR-artifact-home, BR-artifact-key-unique, BR-deletion-integrity, BR-section-artifact-removal, BR-edit-lock-required, BR-review-lock, BR-team-scoped-access, DI-concurrency-control, DI-artifact-key-assignment, DI-referential-integrity, FR-AI-degradation, SI-llm-degradation, SEC-llm-data-minimization, AVL-llm-degradation, MNT-feature-locality, OI-46 (no ids from the request body)
 > See: [use cases](../requirements/use-cases.md#requirement-artifacts), [Business Domain Model](../requirements/software-requirements-specification.md#business-domain-model) (the artifact type → authoring home table), [architectural-design.md](architectural-design.md#domain--aggregate-model) (Domain & aggregate model, Transactions & consistency, Authorization), [doc.md](doc.md) (the DOC area, which owns the document section editor)
-> History: first designed 2026-11-16 with new items saved inside the document section save. Revised 2026-11-17 after the spec made requirement artifacts first-class (OI-23): an artifact is created on its own, stored at once, and guarded by versioning instead of the document section's lock. Revised 2026-11-19 to add UC-ART-delete-artifact, after the spec changed deletion from logical to physical (BR-deletion-integrity). Revised 2026-11-20: a use case's actors are links now (spec PR #149), so the references are links only. Revised 2026-11-24 for name-based artifact keys (spec PRs #159 and #164): the student chooses every key, with a suggestion on request, and the key counter is retired. 2026-12-03: the version check every versioned RAM save shares designed and built here ([Version checks](#version-checks)): every versioned save loads first and calls one shared check.
+> History: first designed 2026-11-16 with new items saved inside the document section save. Revised 2026-11-17 after the spec made requirement artifacts first-class (OI-23): an artifact is created on its own, stored at once, and guarded by versioning instead of the document section's lock. Revised 2026-11-19 to add UC-ART-delete-artifact, after the spec changed deletion from logical to physical (BR-deletion-integrity). Revised 2026-11-20: a use case's actors are links now (spec PR #149), so the references are links only. Revised 2026-11-24 for name-based artifact keys (spec PRs #159 and #164): the student chooses every key, with a suggestion on request, and the key counter is retired. 2026-12-03: the version check every versioned RAM save shares designed and built here ([Version checks](#version-checks)): every versioned save loads first and calls one shared check. 2026-12-19: redesigned for the 1,000-character title limit (spec PR #226, issue #225); see [Title length](#title-length) and [Pending redesign](#pending-redesign).
 
 ## Scope
 
@@ -256,6 +256,32 @@ sequenceDiagram
   Note over E,C: On 409 the editor GETs the artifact and shows its current details (7a1), the student removes it again or abandons (7a2)
 ```
 
+### Title length
+
+Every artifact title is one column, `requirement_artifact.title`: a requirement artifact's, a glossary term's (its term) and a use case's (its name, on the use case's own artifact). So one limit, 1,000 characters, serves UC-ART-create-artifact and UC-ART-edit-artifact here and the glossary and use case siblings ([glo.md](glo.md), [doc.md](doc.md)). The refusal (4a, 6a; 4a and 4b in the glossary; 4a and 7a for a use case):
+
+```mermaid
+sequenceDiagram
+  actor S as Student
+  participant F as Title field (el-input)
+  participant C as Controller (@Valid)
+  participant A as ExceptionHandlerAdvice
+  participant I as request.ts interceptor
+  S->>F: types or pastes a title (step 3)
+  F-->>S: counter n/1000, input stops at 1,000
+  F->>C: POST or PUT with title (step 4 or 6)
+  alt title blank or over 1,000 (4a, 6a, 7a)
+    C->>A: MethodArgumentNotValidException
+    A-->>I: 400 INVALID_ARGUMENT, message is the field reasons, data maps field to reason
+    I-->>S: toast shows the message (4a1, 6a1)
+  else valid
+    C-->>F: 200, the stored item
+  end
+```
+
+- **The message names the reasons.** `ExceptionHandlerAdvice.handleValidationException` makes `message` every violation's reason, sorted by field path (alphabetical, so `content` before `title` before `type`, and `preconditions[0].content` by that whole string) and then by reason, a repeated reason once, each ended with a period, joined with a space: a 1,001-character title gives "Title must be at most 1,000 characters.", and a title of only spaces past 1,000 gives both its reasons. `data` still maps each field to one reason, the first in that order, so it no longer depends on the order the validator reports them. The messages: `RequirementArtifactDto.title` says "Title must be at most 1,000 characters.", since the glossary routes use it too and a term is no "requirement artifact title" to the student; `UseCaseDto.title` says "Use case title must be at most 1,000 characters.", the field's label. This is every `@Valid` request body's 400, the foundation's included (`MethodArgumentNotValidException`, the only handler for body validation; no route validates parameters with `@Validated`) ([architectural-design.md, API shape](architectural-design.md#architectural-conventions)).
+- **The fields stop at 1,000 and count.** `maxlength="1000"` and `show-word-limit` on all five title fields, each a one-line `el-input`: the Requirement dialog in `RamDocumentEditor.vue` (Add and Edit share it, so 4a and 6a), `RequirementArtifactCreateDialog.vue` (the catalog and the use case editor's actor and business rule creation, 3a, 3b, 6c, 6d), the glossary's new term and rename, and the use case title. A paste past 1,000 is cut at the field, which shows 1000/1000 there: the limit is prevented, at its location, before any violation exists; the server's check is the backstop for every other caller.
+
 ## API contract
 
 All routes are under the API base URL and return the `Result` envelope. "Team member" is the existing route rule for requirement artifacts and document sections.
@@ -302,7 +328,7 @@ The DELETE under review uses the 8a message, and a stale DELETE gets the 409, wh
 
 ### Item rules
 
-- **Required:** `type`, `artifactKey` (checked in the service, see [Artifact keys](#artifact-keys)), `title` and `content` (`@NotBlank`, so only spaces counts as missing). `title` is at most 255 characters, the column's size (`@Size`). **Optional:** `priority` (one of the `Priority` values; the editor preselects `MEDIUM`) and `notes`. Links are added afterwards through UC-LNK-create-link. The use case's Details table leaves these rules blank, so this design fixes them.
+- **Required:** `type`, `artifactKey` (checked in the service, see [Artifact keys](#artifact-keys)), `title` and `content` (`@NotBlank`, so only spaces counts as missing). `title` is at most 1,000 characters, the column's size (`@Size`; see [Title length](#title-length)). **Optional:** `priority` (one of the `Priority` values; the editor preselects `MEDIUM`) and `notes`. Links are added afterwards through UC-LNK-create-link. The use case's Details table leaves these rules blank, so this design fixes them.
 - **Order of checks:** field validation, then the key's format and prefix (4a), then the home (type, document, review lock), then the row lock, the key holder (4b), and the write, flushed so a key index violation is refused as 8c. Nothing is written until every check passes.
 - **The editor's dialog is steps 2 to 7.** Pressing Add in it confirms (steps 6 and 7). It first asks the key holder once more (4b, shown as a possible duplicate with "open it"), then runs the duplicate search for the chosen type and title; with no match the artifact is created on that one confirm, and with matches they are shown as a non-blocking warning and a second press creates it anyway (5a2). Changing the type or the title runs the search again. "Open the existing artifact" opens it read-only in a dialog.
 - **A stale edit (10a):** on a 409 the editor GETs the artifact, puts its current details in the dialog with a warning that a teammate changed it, and the student reapplies what she still needs.
@@ -339,6 +365,12 @@ The DELETE under review uses the 8a message, and a stale DELETE gets the 409, wh
 - **A suggestion reserves nothing.** The server keeps no state between Suggest and the save; a teammate taking the key first is what extensions 8c, 10b and their siblings handle.
 - **The prefix map is mirrored in `types.ts`.** The field shows the prefix before any call. A drift shows up as a 4a refusal, never as a stored wrong key. Rejected: an endpoint for a constant with one entry per type. `ArtifactKeyPrefix` stays the source, and the mirror copies it entry for entry.
 
+- **The server's 400 message carries the reasons (Title length).** Rejected: the interceptor composing the toast from `data`, which every other caller (tests, Postman) would have to repeat and whose keys (`title`) are not what the student sees; and keeping "Provided arguments are invalid, see data for details.", which breaks 4a1 and 6a1.
+- **A missing period is added in the handler.** 25 of the 87 validation messages have none ("Username must not be empty"). Rejected: editing those 25 across the foundation's DTOs, a broad diff for punctuation.
+- **One title limit for every type.** Rejected: 255 for names (glossary terms, use cases) and 1,000 for statements; two numbers to explain and test for one column, and no name comes near 255.
+- **Titles stay one line.** Rejected: an `autosize` textarea for the sentence-long titles, which shows more of a long title but lets Enter put a line break into a title that lists, toasts, key holders and the duplicate search all show on one line; no title in the seed or the templates has one.
+- **`@Size` counts UTF-16 code units, MySQL counts characters,** so a title with emoji is refused a little before 1,000. Stricter, never looser; kept, as for Frequency of Use ([doc.md](doc.md#the-templates-text-fields)).
+
 ## Data model
 
 The home stays `requirement_artifact.source_document_section_id`, nullable at the column because glossary terms, use cases and conditions have none. "Every list type has a home" is enforced by the create path, not the schema. Migration `V11`:
@@ -355,6 +387,8 @@ Migration `V14` (artifact keys):
 
 `ArtifactKeyPrefix` maps the four interface types to `UI`, `SI`, `HI` and `CI`; `ASSUMPTION` and `DEPENDENCY` take `AS` and `DE` (`ASM` and `DEP` until 2026-11-26, when the six prefixes that differed from the course's requirements templates were renamed; the SRS's artifact type table lists every prefix), and `BUSINESS_ASSUMPTION` and `BUSINESS_DEPENDENCY` take `BAS` and `BDE`. `frontend/src/apis/ram/types.ts` follows the enum.
 
+Migration `V16` (title length): `requirement_artifact.title` becomes `varchar(1000)` (`MODIFY title varchar(1000) DEFAULT NULL`), and `RequirementArtifact.title` declares `@Column(length = 1000)`, since dev and the tests build their schema from the entity. A widening: no row changes, so staging's pilot data needs no pre-check.
+
 ## Tests
 
 Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as they are today. `DataInitializer` gives each a slug key (chosen in `/implement`), and the tests name them by those.
@@ -366,7 +400,6 @@ Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as
 | Assumptions and dependencies | integration | An `ASSUMPTION` lands in the SRS's `ASSUMPTIONS_DEPENDENCIES`, and a `BUSINESS_DEPENDENCY` in the Vision and Scope's, each with the key it was sent |
 | Type with no list home | integration | `GLOSSARY_TERM`, `USE_CASE`, `PRECONDITION`, `POSTCONDITION` and `USER_STORY` are each refused with 400 and the no-list-home message |
 | Unknown enum value | integration | A `type` of `OTHER` gets 400 "The request is malformed." |
-| Title length | integration | A 256-character title is refused with a field error |
 | Home in the body ignored | integration | A `RISK` sent with `homeDocumentType` `SRS` still lands in the Vision and Scope's `RISKS` |
 | Extension 4a | integration | A blank title, a blank content or no type is refused with 400 and field errors |
 | Extension 5a | integration | A search by type and part of an existing title, in another letter case, returns that artifact |
@@ -415,6 +448,12 @@ Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as
 | V11 | integration, at startup | Flyway applies V1 to V11 on each test run's fresh database |
 | Key field | manual, recorded in the PR | In both artifact dialogs: Suggest fills the slug and is disabled with no title or content; the availability line names a holder with "open it"; the edit dialog reads the artifact's own key as free and shows the rename reminder; with AI off, the field says to name it yourself |
 | Editor | manual, recorded in the PR | Add, Edit and Remove are offered only while holding the lock; a new item shows its key at once; a stale edit or delete reloads the item; a referenced item's Remove shows the referrers and deletes nothing; a confirmed Remove takes the item out of the list |
+| Title length, main (UC-ART-create-artifact) | integration, `RequirementArtifactControllerTest` | A 1,000-character title saves and comes back whole |
+| Title length, 4a | integration, `createArtifact_Extension4a_FieldErrors` | A 1,001-character title is refused with 400, `data.title`, and `message` "Title must be at most 1,000 characters."; a blank type, title and content give a `message` with the three reasons in the order content, title, type |
+| Title length, 6a | integration | A PUT with a 1,001-character title is refused with 400; the artifact is unchanged |
+| Advice, foundation 400 | integration, `EvaluationIntegrationTest` (too-long comments) | `data` keys unchanged; `message` names both reasons |
+| V16 | integration, `FlywaySchemaIntegrationTest` | The migrated schema matches the entity |
+| Title fields | manual, recorded in the PR | Each of the five title fields counts and stops at 1,000, a paste included; a forced 400 toast reads the reason |
 
 ## Open questions / risks
 
@@ -430,3 +469,18 @@ Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as
 - **The suggestion's quality on conditions** (wording only, no title) is unmeasured; the student can always edit it.
 - **Cost:** one LLM call per press of Suggest; a per-user limit still waits on OI-83.
 - **Teammates' creates do not appear live.** An artifact created from the catalog shows in an open section view only when that view reloads, since real-time collaboration (UC-COL-collaborative-edit) is deferred.
+
+- **A toast with several reasons gets long** (a dialog sent with five blank fields reads five sentences). Accepted; the dialogs' own required rules catch most before the server.
+- **The advice casts every error to `FieldError`,** so a class-level constraint would throw. None exists today; left alone.
+
+## Pending redesign
+
+### UC-ART-create-artifact
+
+- **Trigger:** spec PR #226 (issue #225): every artifact title is required and at most 1,000 characters; 4a1 already required the nature and location of the error.
+- **Changes:** [Title length](#title-length): `V16`, `@Column(length = 1000)`, `@Size(max = 1000)` on `RequirementArtifactDto.title`, the advice's `message`, and the counters on the two Requirement dialogs. Conditions keep no title and their wording (content) no limit, and the key suggestion's request is unchanged (it already cuts at 2,000). Behavior changes: titles of 256 to 1,000 characters save, and every `@Valid` 400 names its reasons.
+- **Tests asserting the old behavior:** `RequirementArtifactControllerTest.createArtifact_Extension4a_FieldErrors` refuses 256 characters.
+
+### UC-ART-edit-artifact
+
+- **Trigger and changes:** as UC-ART-create-artifact; 6a refuses past 1,000 on the PUT. No test asserts the old limit on the PUT.
