@@ -67,21 +67,24 @@ defineExpose({ restoreActive })
   border-right: none;
 }
 
-/* Element Plus gives a menu item a fixed height and no wrapping; a long name wraps instead of being cut off. */
+/* Element Plus gives a menu item a fixed height; a row here grows with its name. */
 .artifact-sidebar-list :deep(.el-menu-item) {
   height: auto;
   min-height: 44px;
   padding-top: 10px;
   padding-bottom: 10px;
   line-height: 1.4;
-  white-space: normal;
 }
 
+/* Wrapping is set here, not on the menu item: Element Plus's nowrap on a vertical menu's item
+   (.el-menu--vertical:not(.el-menu--collapse):not(.el-menu--popup-container) .el-menu-item) outranks any
+   override of ours there, and the row's own value is what its text inherits. */
 .row {
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
+  white-space: normal;
 }
 
 .key {
