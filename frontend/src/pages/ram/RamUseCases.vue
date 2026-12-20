@@ -33,22 +33,17 @@
           class="search"
         />
 
-        <el-menu
+        <ArtifactSidebarList
           ref="useCaseMenu"
-          class="usecase-menu"
-          :default-active="String(selectedUseCaseId || '')"
+          :items="filteredUseCases"
+          :active-id="selectedUseCaseId"
+          show-key
           @select="handleSelect"
         >
-          <el-menu-item v-for="item in filteredUseCases" :key="item.id" :index="String(item.id)">
-            <div class="menu-item">
-              <span class="menu-key">{{ item.artifactKey }}</span>
-              <div class="menu-title-row">
-                <span class="menu-title" :title="item.title">{{ item.title }}</span>
-                <el-tag v-if="isLockedInUi(item.id)" size="small" type="warning">Locked</el-tag>
-              </div>
-            </div>
-          </el-menu-item>
-        </el-menu>
+          <template #tags="{ item }">
+            <el-tag v-if="isLockedInUi(item.id)" size="small" type="warning">Locked</el-tag>
+          </template>
+        </ArtifactSidebarList>
         <el-empty v-if="!filteredUseCases.length" description="No use cases yet." />
       </el-card>
 
@@ -535,7 +530,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, type MenuInstance } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import {
@@ -547,6 +542,7 @@ import {
 } from '@/apis/ram/types'
 import UseCaseConditionList from '@/components/UseCaseConditionList.vue'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
+import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
 import { compareArtifactKeys, slugOf, slugProblem } from '@/utils/artifactKeys'
 import RequirementArtifactCreateDialog from '@/components/RequirementArtifactCreateDialog.vue'
 import RichTextField from '@/components/RichTextField.vue'
@@ -718,7 +714,7 @@ const savedSnapshot = ref('')
 const hasUnsavedChanges = computed(
   () => !isNew.value && Boolean(selectedUseCaseId.value) && formSnapshot(currentUseCase.value) !== savedSnapshot.value
 )
-const useCaseMenu = ref<MenuInstance>()
+const useCaseMenu = ref<InstanceType<typeof ArtifactSidebarList>>()
 
 function formatTimestamp(value?: string | null) {
   if (!value) return 'unknown'
@@ -985,14 +981,14 @@ function filterList() {
 // When a use case is selected from the sidebar, we load its full details to display in the main content area. This allows us to keep the sidebar list fast and responsive, even if there are many use cases.
 // Selecting another use case leaves this one first (UC-DOC-edit-use-case steps 12 and 13, extension 6a); if the
 // student stays, the menu goes back to highlighting the use case she is still on.
-async function handleSelect(id: string) {
+async function handleSelect(id: number) {
   if (!effectiveTeamId.value) return
-  if (!isNew.value && Number(id) === selectedUseCaseId.value) return
+  if (!isNew.value && id === selectedUseCaseId.value) return
   if (!(await leaveUseCase())) {
-    useCaseMenu.value?.updateActiveIndex(String(selectedUseCaseId.value || ''))
+    useCaseMenu.value?.restoreActive()
     return
   }
-  selectedUseCaseId.value = Number(id)
+  selectedUseCaseId.value = id
   isNew.value = false
   try {
     await loadUseCase(selectedUseCaseId.value)
@@ -1243,7 +1239,7 @@ function validateUseCase(): boolean {
 // since this page shows only use cases.
 async function openKeyHolder(holder: ArtifactKeyHolder) {
   if (holder.type === 'USE_CASE') {
-    await handleSelect(String(holder.id))
+    await handleSelect(holder.id)
   } else {
     ElMessage.info(`${holder.artifactKey} is ${holder.title ? `"${holder.title}"` : 'another artifact'} of your team.`)
   }
@@ -1460,57 +1456,6 @@ watch(
 
 .search {
   margin-bottom: 12px;
-}
-
-.usecase-menu {
-  border-right: none;
-}
-
-/* Element Plus gives a menu item a fixed height and no wrapping; a long name wraps instead of being cut off. */
-.usecase-menu :deep(.el-menu-item) {
-  height: auto;
-  min-height: 44px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-  line-height: 1.4;
-  white-space: normal;
-}
-
-/* The key on its own small line, the name below it with the Locked tag at the right. */
-.menu-item {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  min-width: 0;
-}
-
-.menu-key {
-  font-size: 12px;
-  color: #6b7280;
-  overflow-wrap: anywhere;
-}
-
-.menu-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.menu-title {
-  font-weight: 600;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  /* A name can be 1,000 characters; past three lines it ends in an ellipsis, and the tooltip holds the full name. */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-
-.menu-title-row .el-tag {
-  flex-shrink: 0;
 }
 
 .content-header {
