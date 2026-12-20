@@ -41,9 +41,9 @@
         >
           <el-menu-item v-for="item in filteredUseCases" :key="item.id" :index="String(item.id)">
             <div class="menu-item">
+              <span class="menu-key">{{ item.artifactKey }}</span>
               <div class="menu-title-row">
-                <span class="menu-key">{{ item.artifactKey }}</span>
-                <span class="menu-title">{{ item.title }}</span>
+                <span class="menu-title" :title="item.title">{{ item.title }}</span>
                 <el-tag v-if="isLockedInUi(item.id)" size="small" type="warning">Locked</el-tag>
               </div>
             </div>
@@ -765,7 +765,7 @@ async function loadUseCases() {
   try {
     const result = await searchRequirementArtifacts(
       effectiveTeamId.value,
-      { page: 0, size: 200 },
+      { page: 0, size: 200, sort: 'artifactKey,asc' },
       { type: 'USE_CASE' }
     )
     useCases.value = result.data.content
@@ -1466,32 +1466,51 @@ watch(
   border-right: none;
 }
 
+/* Element Plus gives a menu item a fixed height and no wrapping; a long name wraps instead of being cut off. */
+.usecase-menu :deep(.el-menu-item) {
+  height: auto;
+  min-height: 44px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* The key on its own small line, the name below it with the Locked tag at the right. */
 .menu-item {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  width: 100%;
   min-width: 0;
-}
-
-.menu-title {
-  font-weight: 600;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .menu-key {
   font-size: 12px;
   color: #6b7280;
-  margin-right: 6px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.menu-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.menu-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  /* A name can be 1,000 characters; past three lines it ends in an ellipsis, and the tooltip holds the full name. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.menu-title-row .el-tag {
+  flex-shrink: 0;
 }
 
 .content-header {

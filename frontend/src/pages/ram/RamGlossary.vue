@@ -41,12 +41,7 @@
           @select="handleSelect"
         >
           <el-menu-item v-for="item in filteredTerms" :key="item.id" :index="String(item.id)">
-            <div class="menu-item">
-              <div class="menu-title-row">
-                <span class="menu-key">{{ item.artifactKey }}</span>
-                <span class="menu-title">{{ item.title }}</span>
-              </div>
-            </div>
+            <span class="menu-title" :title="item.title">{{ item.title }}</span>
           </el-menu-item>
         </el-menu>
         <el-empty v-if="!filteredTerms.length" description="No glossary terms yet." />
@@ -240,7 +235,7 @@ async function loadGlossary() {
   try {
     const result = await searchRequirementArtifacts(
       effectiveTeamId.value,
-      { page: 0, size: 200 },
+      { page: 0, size: 200, sort: 'title,asc' },
       { type: 'GLOSSARY_TERM' }
     )
     glossaryTerms.value = result.data.content
@@ -502,32 +497,26 @@ watch(
   border-right: none;
 }
 
-.menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+/* Element Plus gives a menu item a fixed height and no wrapping; a long term wraps instead of being cut off. */
+.glossary-menu :deep(.el-menu-item) {
+  height: auto;
+  min-height: 44px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  line-height: 1.4;
+  white-space: normal;
 }
 
 .menu-title {
   font-weight: 600;
-  max-width: 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  /* A name can be 1,000 characters; past three lines it ends in an ellipsis, and the tooltip holds the full name. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-key {
-  font-size: 12px;
-  color: #6b7280;
-  margin-right: 6px;
-  white-space: nowrap;
 }
 
 .content-header {
