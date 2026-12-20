@@ -2815,7 +2815,7 @@ Details:
 
 | Property name | Data type | Editability | Validation rule | Effect of change | Reference to glossary |
 | ---- | ---- | ---- | ---- | ---- | ---- |
-| Term | String | Yes |  | Occurrences of this term across the team's requirement documents are linked to the new glossary term's definition. |  |
+| Term | String | Yes | Required. At most 1,000 characters (extension 4a) | Occurrences of this term across the team's requirement documents are linked to the new glossary term's definition. |  |
 | Definition | String | Yes |  |  |  |
 | Notes | String | Yes |  |  |  |
 | Artifact key | String: `GLO-<slug>` | The slug is set at creation and later changed only by a deliberate rename (UC-GLO-rename-term); the prefix never changes | Required. As in UC-ART-create-artifact: the slug format (extension 4a) and uniqueness within the team (BR-artifact-key-unique; extensions 4b and 8a) | None | Artifact Key |
@@ -2921,7 +2921,7 @@ The student shall be able to cancel the use case at any time prior to submitting
 1. The student indicates to rename a glossary term.
 2. The system asks the student to enter the new term name, and shows the term's artifact key, which she may also rename.
 3. The student enters the new term name and, if she chooses, a new artifact key.
-4. The system validates the new term name (e.g., not empty and unique within the team's Glossary) and any new artifact key.
+4. The system validates the new term name (not empty, at most 1,000 characters, and unique within the team's Glossary) and any new artifact key.
 5. The system displays a preview list of all references that will be updated across the team's requirement documents.
 6. The student confirms the rename operation.
 7. The system updates the glossary term name and updates all references to the term.
@@ -3304,6 +3304,8 @@ Details:
 
 Created By and Date Created are not entered: the system shows the authorship metadata it records (FR-HIS-authorship-metadata).
 
+Name: required, unique within the team's Use Cases document (BR-use-case-name-unique), and at most 1,000 characters; a longer one is an input validation rule violation (extension 4a).
+
 Frequency of Use, Associated Information, Assumptions, and Open Issues: each is optional and belongs to this use case alone. Frequency of Use is one line of plain text, at most 255 characters; a longer one is an input validation rule violation (extension 4a). Associated Information, Assumptions, and Open Issues are each rich text, so that they can hold lists. Associated Information holds the detail the steps refer to, such as validation, duplication detection, and notification rules. Assumptions holds only what this use case takes to be true; an assumption the whole project relies on is an assumption or business assumption in its home document section, and this use case cites it by its artifact key.
 
 Actors: the student chooses exactly one primary actor and zero or more secondary actors from her team's stakeholders and external systems (BR-use-case-actor-types). Choosing any other requirement artifact as an actor, leaving out the primary actor, or choosing one actor as both the primary actor and a secondary actor is an input validation rule violation (extension 4a). On save, the system records the primary actor as a PRIMARY_ACTOR artifact link and each secondary actor as a SECONDARY_ACTOR artifact link from the new use case to the actor (BR-link-constraints).
@@ -3416,6 +3418,8 @@ Details:
 Actors: the same rules as UC-DOC-create-use-case apply. The use case keeps exactly one primary actor and zero or more secondary actors, each chosen from her team's stakeholders and external systems (BR-use-case-actor-types); choosing any other requirement artifact, leaving out the primary actor, or giving one actor both roles is an input validation rule violation (extension 7a). On save, the system adds a PRIMARY_ACTOR or SECONDARY_ACTOR artifact link for each actor the student added and deletes the link of each actor she removed. Removing an actor removes only the link; the stakeholder or external system stays in the team's requirements graph. A new actor is created as in UC-DOC-create-use-case (extension 6c): it is stored as soon as the student confirms it, independently of this use case, and stays even if she abandons her changes (6a) or her lock expires (11a).
 
 Business rules: the same rules as UC-DOC-create-use-case apply. Choosing any requirement artifact other than a business rule of her team is an input validation rule violation (extension 7a). On save, the system adds a CONSTRAINS artifact link from each business rule the student added and deletes the link of each one she removed. Removing a business rule removes only the link; the business rule stays in its home in the Business Rules document. A new business rule is created as in UC-DOC-create-use-case (extension 6d): it is stored as soon as the student confirms it, independently of this use case, and stays even if she abandons her changes (6a) or her lock expires (11a).
+
+Name: the same rules as UC-DOC-create-use-case apply; a name longer than 1,000 characters is an input validation rule violation (extension 7a).
 
 Frequency of Use, Associated Information, Assumptions, and Open Issues: the same rules as UC-DOC-create-use-case apply, and the student may change or clear any of them. A Frequency of Use longer than 255 characters is an input validation rule violation (extension 7a).
 
@@ -3626,10 +3630,10 @@ Details:
 | Property name | Data type | Editability | Validation rule | Effect of change | Reference to glossary |
 | ---- | ---- | ---- | ---- | ---- | ---- |
 | Requirement artifact type | `RequirementArtifactType` | Set once, at creation | A type with a document section home; created from a document section, one of the types that document section admits (BR-artifact-home) | None; the type cannot be changed later |  |
-| Title |  | Yes |  |  |  |
+| Title | String | Yes | Required. At most 1,000 characters (extension 4a) | None |  |
 | Artifact key | String: `<PREFIX>-<slug>` | The slug is set at creation and later changed only by a deliberate rename (UC-ART-edit-artifact); the prefix never changes | Required. The prefix is the one the type sets. The slug is lowercase letters, digits, and single hyphens, starts with a letter, and is at most 40 characters (extension 4a). No other requirement artifact of the team holds the key (BR-artifact-key-unique; extensions 4b and 8c) | None | Artifact Key |
 | Home | document section | Set at creation from the type; never changes | The type's one home document section (BR-artifact-home) | The artifact is appended to the end of that document section's list |  |
-| Content |  |  |  |  |  |
+| Content | String | Yes | Required (extension 4a) | None |  |
 | Links |  |  |  |  |  |
 | Metadata: priority |  |  |  |  |  |
 | Notes |  |  |  |  |  |
@@ -3731,7 +3735,8 @@ Details:
 | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
 | Requirement artifact type |  | No; set once, at creation (BR-artifact-home) |  |  |  |  |
 | Artifact key | String: `<PREFIX>-<slug>` | The slug only, as a deliberate rename; the prefix never changes | As in UC-ART-create-artifact: the slug format (extension 6a) and uniqueness within the team (BR-artifact-key-unique; extensions 6b and 10b) | Artifact links are unaffected, because they connect artifacts, not keys. A mention of the old key written into free text (a document section, a use case's Associated Information) is not updated | A rename is meant for when the artifact's concept itself is renamed; the system reminds the student that mentions of the old key in free text keep the old key | Artifact Key |
-| Content |  | Yes |  |  |  |  |
+| Title | String | Yes | As in UC-ART-create-artifact: required, at most 1,000 characters (extension 6a) | None |  |  |
+| Content | String | Yes | Required (extension 6a) | None |  |  |
 | Notes |  | Yes |  |  |  |  |
 | Metadata: priority |  | Yes |  |  |  |  |
 
