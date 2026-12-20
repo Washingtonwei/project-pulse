@@ -306,28 +306,36 @@
     </div>
 
     <!-- Requirement Artifact Dialog for both adding and editing -->
-    <el-dialog v-model="artifactDialogVisible" title="Requirement" width="600px">
-      <el-form label-width="140px">
+    <el-dialog
+      v-model="artifactDialogVisible"
+      title="Requirement"
+      width="600px"
+      destroy-on-close
+    >
+      <!-- Extension 4a: each required field is marked and its error shown where it is (4a1); see artifactRules. The
+           dialog mounts afresh on each open, so no error from the last draft shows: clearing the errors instead loses
+           a race with the fields, which re-validate a draft replaced while the dialog stayed mounted. -->
+      <el-form ref="artifactForm" :model="artifactDraft" :rules="artifactRules" label-width="140px">
         <!-- UC-ART-create-artifact step 2: the document section fixes which types it holds (its artifactTypes, in
              template order). A stored item keeps its type, so it is shown read-only; a new item chooses among the
              admitted types, and the control is hidden when there is only one. -->
         <el-form-item v-if="artifactDraft.id" label="Type">
           <span>{{ artifactDraft.type }}</span>
         </el-form-item>
-        <el-form-item v-else-if="admittedTypes.length > 1" label="Type">
+        <el-form-item v-else-if="admittedTypes.length > 1" label="Type" prop="type">
           <el-select v-model="artifactDraft.type" placeholder="Select type">
             <el-option v-for="type in admittedTypes" :key="type" :label="type" :value="type" />
           </el-select>
         </el-form-item>
-        <el-form-item label="Title">
+        <el-form-item label="Title" prop="title">
           <el-input v-model="artifactDraft.title" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="Content">
+        <el-form-item label="Content" prop="content">
           <el-input v-model="artifactDraft.content" type="textarea" :autosize="{ minRows: 4 }" />
         </el-form-item>
         <!-- UC-ART-create-artifact "Artifact key rules", and UC-ART-edit-artifact's rename: the key field reads the
              item's own key as free and reminds the student that a rename does not update mentions in text. -->
-        <el-form-item label="Key">
+        <el-form-item label="Key" prop="artifactKey">
           <ArtifactKeyField
             ref="keyField"
             v-model="artifactKeyModel"
@@ -337,6 +345,7 @@
             :content="artifactDraft.content"
             :self-id="artifactDraft.id ?? null"
             :original-key="originalArtifactKey"
+            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>
@@ -416,7 +425,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, type MenuInstance } from 'element-plus'
+import {
+  ElMessage,
+  ElMessageBox,
+  type FormInstance,
+  type FormRules,
+  type MenuInstance
+} from 'element-plus'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Underline from '@tiptap/extension-underline'
@@ -425,7 +440,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import type { Instructor } from '@/apis/instructor/types'
 import type { Student } from '@/apis/student/types'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
-import { slugOf, slugProblem } from '@/utils/artifactKeys'
+import { contentRule, keyRule, titleRule, typeRule } from '@/utils/artifactFormRules'
 import {
   PRIORITIES,
   type ArtifactKeyHolder,
@@ -521,6 +536,17 @@ const artifactKeyModel = computed({
   }
 })
 const artifactEditingIndex = ref<number | null>(null)
+const artifactForm = ref<FormInstance>()
+// UC-ART-create-artifact 4a and UC-ART-edit-artifact 6a: the rules every artifact form shares (utils/artifactFormRules),
+// so a missing title or content is marked at its field before any request. The server's 400 is the backstop.
+const artifactRules: FormRules = {
+  type: [typeRule],
+  title: [titleRule],
+  content: [contentRule],
+  artifactKey: [
+    keyRule({ key: () => artifactDraft.value.artifactKey, type: () => artifactDraft.value.type })
+  ]
+}
 
 // The duplicate check (UC-ART-create-artifact step 5): matches found for the draft's type and title, and the type and
 // title they were found for, so a second confirm of the same draft adds it, while a changed draft is checked again.
@@ -1018,16 +1044,8 @@ async function findDuplicates(type: string, title: string): Promise<RequirementA
 // the artifact's current details in the dialog so the student can reapply her change.
 async function saveArtifact() {
   const draft = artifactDraft.value
-  if (!draft.type || !draft.title.trim() || !draft.content.trim()) {
-    ElMessage.warning('Type, title and content are required.')
-    return
-  }
-  // The key's format (4a, 6a), as the server checks it; the field already shows what is wrong.
-  const keyProblem = slugProblem(slugOf(draft.artifactKey, draft.type))
-  if (keyProblem) {
-    ElMessage.warning(`Artifact key: ${keyProblem}`)
-    return
-  }
+  // Type, title, content and the key's format (4a, 6a): each error is shown at its field, and nothing is sent.
+  if (!(await artifactForm.value?.validate().catch(() => false))) return
   if (!effectiveTeamId.value) return
   // Step 4 and 6, extensions 4b and 6b: whether another artifact of the team holds the key, asked again now.
   if (await keyField.value?.recheck()) return
