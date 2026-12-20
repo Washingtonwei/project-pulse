@@ -46,6 +46,7 @@ export const createFoo = (foo: Foo) =>
 - Pages (routable views) go in `src/pages/<feature>/`
 - Use Element Plus components (`el-table`, `el-form`, `el-dialog`, etc.)
 - Rich text editing uses TipTap (`@tiptap/vue-3`)
+- An editor's side list of artifacts uses `src/components/ArtifactSidebarList.vue`; what a row shows and the list's order come from the editor's view use case: [Architectural conventions](../docs/design/architectural-design.md#architectural-conventions)
 - **Naming convention for new pages** — use entity-first, PascalCase, multi-word names:
   - List pages: `<Entities>.vue` (e.g., `Students.vue`)
   - Form pages: `<Entity><Action>Form.vue` (e.g., `ActivityAddForm.vue`, `ActivityEditForm.vue`)

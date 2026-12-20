@@ -12,6 +12,7 @@ export type DocumentStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED'
 export interface PaginationParams {
   page: number
   size: number
+  sort?: string
 }
 
 export interface Page<T> {

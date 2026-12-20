@@ -35,20 +35,7 @@
           class="search"
         />
 
-        <el-menu
-          class="glossary-menu"
-          :default-active="String(selectedTermId || '')"
-          @select="handleSelect"
-        >
-          <el-menu-item v-for="item in filteredTerms" :key="item.id" :index="String(item.id)">
-            <div class="menu-item">
-              <div class="menu-title-row">
-                <span class="menu-key">{{ item.artifactKey }}</span>
-                <span class="menu-title">{{ item.title }}</span>
-              </div>
-            </div>
-          </el-menu-item>
-        </el-menu>
+        <ArtifactSidebarList :items="filteredTerms" :active-id="selectedTermId" @select="handleSelect" />
         <el-empty v-if="!filteredTerms.length" description="No glossary terms yet." />
       </el-card>
 
@@ -172,6 +159,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import type { ArtifactKeyHolder, RequirementArtifact } from '@/apis/ram/types'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
+import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
 import { slugOf, slugProblem } from '@/utils/artifactKeys'
 import {
   searchRequirementArtifacts,
@@ -240,7 +228,7 @@ async function loadGlossary() {
   try {
     const result = await searchRequirementArtifacts(
       effectiveTeamId.value,
-      { page: 0, size: 200 },
+      { page: 0, size: 200, sort: 'title,asc' },
       { type: 'GLOSSARY_TERM' }
     )
     glossaryTerms.value = result.data.content
@@ -258,9 +246,9 @@ function filterList() {
   filteredTerms.value = glossaryTerms.value.filter((item) => item.title.toLowerCase().includes(query))
 }
 
-async function handleSelect(id: string) {
+async function handleSelect(id: number) {
   if (!effectiveTeamId.value) return
-  selectedTermId.value = Number(id)
+  selectedTermId.value = id
   try {
     const result = await getGlossaryTermById(effectiveTeamId.value, selectedTermId.value)
     currentTerm.value = result.data
@@ -287,8 +275,8 @@ async function createTerm() {
     if (await createKeyField.value?.recheck()) return
     const payload = { ...newTerm.value, type: 'GLOSSARY_TERM', artifactKey: newTermKey.value }
     const result = await createGlossaryTerm(effectiveTeamId.value, payload)
-    glossaryTerms.value.unshift(result.data)
-    filterList()
+    // The server sorts the list by term (UC-GLO-view-glossary), so "Sprint" lands between "Actor" and "Velocity".
+    await loadGlossary()
     selectedTermId.value = result.data.id || null
     currentTerm.value = result.data
     createDialogVisible.value = false
@@ -331,9 +319,8 @@ async function renameTerm() {
     }
     const result = await renameGlossaryTerm(effectiveTeamId.value, selectedTermId.value, payload)
     currentTerm.value = result.data
-    const idx = glossaryTerms.value.findIndex((term) => term.id === selectedTermId.value)
-    if (idx >= 0) glossaryTerms.value[idx] = result.data
-    filterList()
+    // A new name moves the term: "Actor" renamed "Work item" goes to the end, so the list is read again in order.
+    await loadGlossary()
     renameDialogVisible.value = false
     ElMessage.success('Glossary term renamed')
   } catch (error: any) {
@@ -369,7 +356,7 @@ async function openHolder(holder: ArtifactKeyHolder) {
   }
   createDialogVisible.value = false
   renameDialogVisible.value = false
-  await handleSelect(String(holder.id))
+  await handleSelect(holder.id)
 }
 
 // Puts a term the server returned into the list, and into the page only if it is still the open term: a save or a
@@ -496,38 +483,6 @@ watch(
 
 .search {
   margin-bottom: 12px;
-}
-
-.glossary-menu {
-  border-right: none;
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.menu-title {
-  font-weight: 600;
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-key {
-  font-size: 12px;
-  color: #6b7280;
-  margin-right: 6px;
-  white-space: nowrap;
 }
 
 .content-header {

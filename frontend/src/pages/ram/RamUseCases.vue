@@ -33,22 +33,17 @@
           class="search"
         />
 
-        <el-menu
+        <ArtifactSidebarList
           ref="useCaseMenu"
-          class="usecase-menu"
-          :default-active="String(selectedUseCaseId || '')"
+          :items="filteredUseCases"
+          :active-id="selectedUseCaseId"
+          show-key
           @select="handleSelect"
         >
-          <el-menu-item v-for="item in filteredUseCases" :key="item.id" :index="String(item.id)">
-            <div class="menu-item">
-              <div class="menu-title-row">
-                <span class="menu-key">{{ item.artifactKey }}</span>
-                <span class="menu-title">{{ item.title }}</span>
-                <el-tag v-if="isLockedInUi(item.id)" size="small" type="warning">Locked</el-tag>
-              </div>
-            </div>
-          </el-menu-item>
-        </el-menu>
+          <template #tags="{ item }">
+            <el-tag v-if="isLockedInUi(item.id)" size="small" type="warning">Locked</el-tag>
+          </template>
+        </ArtifactSidebarList>
         <el-empty v-if="!filteredUseCases.length" description="No use cases yet." />
       </el-card>
 
@@ -535,7 +530,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox, type MenuInstance } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import {
@@ -547,6 +542,7 @@ import {
 } from '@/apis/ram/types'
 import UseCaseConditionList from '@/components/UseCaseConditionList.vue'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
+import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
 import { compareArtifactKeys, slugOf, slugProblem } from '@/utils/artifactKeys'
 import RequirementArtifactCreateDialog from '@/components/RequirementArtifactCreateDialog.vue'
 import RichTextField from '@/components/RichTextField.vue'
@@ -718,7 +714,7 @@ const savedSnapshot = ref('')
 const hasUnsavedChanges = computed(
   () => !isNew.value && Boolean(selectedUseCaseId.value) && formSnapshot(currentUseCase.value) !== savedSnapshot.value
 )
-const useCaseMenu = ref<MenuInstance>()
+const useCaseMenu = ref<InstanceType<typeof ArtifactSidebarList>>()
 
 function formatTimestamp(value?: string | null) {
   if (!value) return 'unknown'
@@ -765,7 +761,7 @@ async function loadUseCases() {
   try {
     const result = await searchRequirementArtifacts(
       effectiveTeamId.value,
-      { page: 0, size: 200 },
+      { page: 0, size: 200, sort: 'artifactKey,asc' },
       { type: 'USE_CASE' }
     )
     useCases.value = result.data.content
@@ -985,14 +981,14 @@ function filterList() {
 // When a use case is selected from the sidebar, we load its full details to display in the main content area. This allows us to keep the sidebar list fast and responsive, even if there are many use cases.
 // Selecting another use case leaves this one first (UC-DOC-edit-use-case steps 12 and 13, extension 6a); if the
 // student stays, the menu goes back to highlighting the use case she is still on.
-async function handleSelect(id: string) {
+async function handleSelect(id: number) {
   if (!effectiveTeamId.value) return
-  if (!isNew.value && Number(id) === selectedUseCaseId.value) return
+  if (!isNew.value && id === selectedUseCaseId.value) return
   if (!(await leaveUseCase())) {
-    useCaseMenu.value?.updateActiveIndex(String(selectedUseCaseId.value || ''))
+    useCaseMenu.value?.restoreActive()
     return
   }
-  selectedUseCaseId.value = Number(id)
+  selectedUseCaseId.value = id
   isNew.value = false
   try {
     await loadUseCase(selectedUseCaseId.value)
@@ -1243,7 +1239,7 @@ function validateUseCase(): boolean {
 // since this page shows only use cases.
 async function openKeyHolder(holder: ArtifactKeyHolder) {
   if (holder.type === 'USE_CASE') {
-    await handleSelect(String(holder.id))
+    await handleSelect(holder.id)
   } else {
     ElMessage.info(`${holder.artifactKey} is ${holder.title ? `"${holder.title}"` : 'another artifact'} of your team.`)
   }
@@ -1460,38 +1456,6 @@ watch(
 
 .search {
   margin-bottom: 12px;
-}
-
-.usecase-menu {
-  border-right: none;
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-title-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.menu-title {
-  font-weight: 600;
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.menu-key {
-  font-size: 12px;
-  color: #6b7280;
-  margin-right: 6px;
-  white-space: nowrap;
 }
 
 .content-header {
