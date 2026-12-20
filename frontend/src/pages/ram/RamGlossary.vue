@@ -109,7 +109,7 @@
     <el-dialog v-model="createDialogVisible" title="New Glossary Term" width="480px">
       <el-form label-width="120px">
         <el-form-item label="Term">
-          <el-input v-model="newTerm.title" placeholder="Term name" />
+          <el-input v-model="newTerm.title" placeholder="Term name" maxlength="1000" show-word-limit />
         </el-form-item>
         <el-form-item label="Definition">
           <el-input v-model="newTerm.content" type="textarea" :autosize="{ minRows: 4 }" />
@@ -139,7 +139,7 @@
     <el-dialog v-model="renameDialogVisible" title="Rename Term" width="420px">
       <el-form label-width="120px">
         <el-form-item label="New term">
-          <el-input v-model="renameValue" placeholder="New term name" />
+          <el-input v-model="renameValue" placeholder="New term name" maxlength="1000" show-word-limit />
         </el-form-item>
         <!-- UC-GLO-rename-term: renaming the term leaves its key alone; changing the slug here is a deliberate rename. -->
         <el-form-item label="Key">

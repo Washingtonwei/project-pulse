@@ -320,7 +320,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="Title">
-          <el-input v-model="artifactDraft.title" />
+          <el-input v-model="artifactDraft.title" maxlength="1000" show-word-limit />
         </el-form-item>
         <el-form-item label="Content">
           <el-input v-model="artifactDraft.content" type="textarea" :autosize="{ minRows: 4 }" />

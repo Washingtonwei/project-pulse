@@ -118,7 +118,13 @@
             </template>
           </el-alert>
           <el-form-item label="Title">
-            <el-input v-model="currentUseCase.title" placeholder="Use case title" :disabled="!canEdit" />
+            <el-input
+              v-model="currentUseCase.title"
+              placeholder="Use case title"
+              maxlength="1000"
+              show-word-limit
+              :disabled="!canEdit"
+            />
           </el-form-item>
           <!-- UC-DOC-create-use-case and UC-DOC-edit-use-case, "Artifact keys": the use case's own key, suggested from
                its name and description on request; editing it is a deliberate rename, under the use case lock. -->
