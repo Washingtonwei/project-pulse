@@ -3,7 +3,7 @@
 > Realizes: UC-ART-create-artifact, UC-ART-edit-artifact (the artifact key rename), UC-ART-delete-artifact, and the artifact key machinery that UC-GLO-create-term, UC-GLO-rename-term, UC-DOC-create-use-case and UC-DOC-edit-use-case use, and the version check every RAM save shares (DI-concurrency-control, its version half; see [Version checks](#version-checks))
 > Depends on: BR-artifact-home, BR-artifact-key-unique, BR-deletion-integrity, BR-section-artifact-removal, BR-edit-lock-required, BR-review-lock, BR-team-scoped-access, DI-concurrency-control, DI-artifact-key-assignment, DI-referential-integrity, FR-AI-degradation, SI-llm-degradation, SEC-llm-data-minimization, AVL-llm-degradation, MNT-feature-locality, OI-46 (no ids from the request body)
 > See: [use cases](../requirements/use-cases.md#requirement-artifacts), [Business Domain Model](../requirements/software-requirements-specification.md#business-domain-model) (the artifact type → authoring home table), [architectural-design.md](architectural-design.md#domain--aggregate-model) (Domain & aggregate model, Transactions & consistency, Authorization), [doc.md](doc.md) (the DOC area, which owns the document section editor)
-> History: first designed 2026-11-16 with new items saved inside the document section save. Revised 2026-11-17 after the spec made requirement artifacts first-class (OI-23): an artifact is created on its own, stored at once, and guarded by versioning instead of the document section's lock. Revised 2026-11-19 to add UC-ART-delete-artifact, after the spec changed deletion from logical to physical (BR-deletion-integrity). Revised 2026-11-20: a use case's actors are links now (spec PR #149), so the references are links only. Revised 2026-11-24 for name-based artifact keys (spec PRs #159 and #164): the student chooses every key, with a suggestion on request, and the key counter is retired. 2026-12-03: the version check every versioned RAM save shares designed and built here ([Version checks](#version-checks)): every versioned save loads first and calls one shared check. 2026-12-19: redesigned for the 1,000-character title limit (spec PR #226, issue #225); see [Title length](#title-length) and [Pending redesign](#pending-redesign).
+> History: first designed 2026-11-16 with new items saved inside the document section save. Revised 2026-11-17 after the spec made requirement artifacts first-class (OI-23): an artifact is created on its own, stored at once, and guarded by versioning instead of the document section's lock. Revised 2026-11-19 to add UC-ART-delete-artifact, after the spec changed deletion from logical to physical (BR-deletion-integrity). Revised 2026-11-20: a use case's actors are links now (spec PR #149), so the references are links only. Revised 2026-11-24 for name-based artifact keys (spec PRs #159 and #164): the student chooses every key, with a suggestion on request, and the key counter is retired. 2026-12-03: the version check every versioned RAM save shares designed and built here ([Version checks](#version-checks)): every versioned save loads first and calls one shared check. 2026-12-19: redesigned for the 1,000-character title limit (spec PR #226, issue #225); see [Title length](#title-length); built 2026-12-19.
 
 ## Scope
 
@@ -452,7 +452,7 @@ Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as
 | Title length, 4a | integration, `createArtifact_Extension4a_FieldErrors` | A 1,001-character title is refused with 400, `data.title`, and `message` "Title must be at most 1,000 characters."; a blank type, title and content give a `message` with the three reasons in the order content, title, type |
 | Title length, 6a | integration | A PUT with a 1,001-character title is refused with 400; the artifact is unchanged |
 | Advice, foundation 400 | integration, `EvaluationIntegrationTest` (too-long comments) | `data` keys unchanged; `message` names both reasons |
-| V16 | integration, `FlywaySchemaIntegrationTest` | The migrated schema matches the entity |
+| V16 | integration, `FlywaySchemaIntegrationTest` | V16 applies on a fresh database after V1 to V15, and every entity column exists in the migrated schema (it checks columns, not their lengths) |
 | Title fields | manual, recorded in the PR | Each of the five title fields counts and stops at 1,000, a paste included; a forced 400 toast reads the reason |
 
 ## Open questions / risks
@@ -472,15 +472,3 @@ Keys such as FR-1, FR-3, UC-1, BO-1 and STK-1 below name the seeded artifacts as
 
 - **A toast with several reasons gets long** (a dialog sent with five blank fields reads five sentences). Accepted; the dialogs' own required rules catch most before the server.
 - **The advice casts every error to `FieldError`,** so a class-level constraint would throw. None exists today; left alone.
-
-## Pending redesign
-
-### UC-ART-create-artifact
-
-- **Trigger:** spec PR #226 (issue #225): every artifact title is required and at most 1,000 characters; 4a1 already required the nature and location of the error.
-- **Changes:** [Title length](#title-length): `V16`, `@Column(length = 1000)`, `@Size(max = 1000)` on `RequirementArtifactDto.title`, the advice's `message`, and the counters on the two Requirement dialogs. Conditions keep no title and their wording (content) no limit, and the key suggestion's request is unchanged (it already cuts at 2,000). Behavior changes: titles of 256 to 1,000 characters save, and every `@Valid` 400 names its reasons.
-- **Tests asserting the old behavior:** `RequirementArtifactControllerTest.createArtifact_Extension4a_FieldErrors` refuses 256 characters.
-
-### UC-ART-edit-artifact
-
-- **Trigger and changes:** as UC-ART-create-artifact; 6a refuses past 1,000 on the PUT. No test asserts the old limit on the PUT.
