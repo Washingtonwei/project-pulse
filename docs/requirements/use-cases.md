@@ -2633,17 +2633,12 @@ Details:
 3. Use case ends.
 
 **Extensions:**
-- **2a. The student chooses to select a different set of properties to display the matching glossary terms**
-  - 2a1. The system displays the current "Search results display strategy."
-  - 2a2. The student enters a customized "Search results display strategy," confirms that she has finished entering, and returns to step 2 of the normal flow.
-- **2b. The student chooses to re-sort the search results**
-  - 2b1. The student re-sorts the search result according to the "Sort criteria" defined in the Associated Information of this use case and returns to step 2 of the normal flow.
 
 **Priority:** High
 **Frequency of Use:** Varies by team and project phase; most frequent during active authoring and near deadlines.
 **Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control).
 **Associated Information:**
-- Search results display strategy (specify which properties to display for each matching glossary term): Term, Definition
+- Search results display strategy (specify which properties to display for each matching glossary term): Term. The list sits beside the term's details and is for moving between terms; the definition is shown with the selected term (UC-GLO-view-term), not in the list.
 - Sort criteria: ASC by term
 
 **Related Use Cases:**
@@ -3157,17 +3152,12 @@ The student shall be able to cancel the use case at any time prior to submitting
 4. Use case ends.
 
 **Extensions:**
-- **2a. The student chooses to select a different set of properties to display the matching use cases**
-  - 2a1. The system displays the current "Search results display strategy."
-  - 2a2. The student enters a customized "Search results display strategy," confirms that she has finished entering, and returns to step 2 of the normal flow.
-- **2b. The student chooses to re-sort the search results**
-  - 2b1. The student re-sorts the search results according to the "Sort criteria" defined in the Associated Information of this use case and returns to step 2 of the normal flow.
 
 **Priority:** High
 **Frequency of Use:** Varies by team and project phase; most frequent during active authoring and near deadlines.
 **Business Rules:** BR-team-scoped-access, BR-role-based-access (team-scoped access control).
 **Associated Information:**
-- Search results display strategy (specify which properties to display for each matching use case): UC ID and Name, Primary Actor, Priority
+- Search results display strategy (specify which properties to display for each matching use case): UC ID and Name. The list sits beside the use case's details and is for moving between use cases; the primary actor and priority are shown with the selected use case (UC-DOC-view-use-case), not in the list.
 - Sort criteria: ASC by UC ID
 
 **Related Use Cases:** UC-DOC-view-use-case: View a use case; UC-DOC-create-use-case: Create a use case.

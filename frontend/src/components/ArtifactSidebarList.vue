@@ -7,7 +7,7 @@
     UC-create-use-case            (small grey line)
     Create a use case   [Locked]
 
-  while the glossary names "Term, Definition", so a row there is the term alone: "Diagnostic score".
+  while the glossary names "Term", so a row there is the term alone: "Diagnostic score".
   The order is that use case's "Sort criteria", asked of the server by the page that loads the items,
   never sorted here. A name wraps up to three lines, then ends in an ellipsis with the full name as a
   tooltip, because a title can be 1,000 characters. The convention: docs/design/architectural-design.md,
