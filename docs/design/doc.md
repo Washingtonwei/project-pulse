@@ -540,7 +540,7 @@ The editor lists a team's use cases through the requirement artifact search, `PO
 
 **Use case fields (request and response).**
 
-- `title`, `description`, `trigger`: required, not empty.
+- `title`, `description`, `trigger`: required, not empty. `title` is at most 1,000 characters (`@Size`, 400 keyed to `title`, which is 4a or 7a), the limit every artifact title shares ([art.md, Title length](art.md#title-length)).
 - `primaryActorId`: required; a stakeholder or external system of this team.
 - `secondaryActorIds`: required, may be empty; each a stakeholder or external system of this team, and never the `primaryActorId` (BR-use-case-actor-types). The ids form a set: a repeated id is stored once, and the order is not kept.
 - `businessRuleIds`: required, may be empty; each a business rule of this team (BR-use-case-business-rules). A set, like `secondaryActorIds`. Missing is a 400, so a client that does not know the field can never clear the rules.
@@ -729,6 +729,7 @@ The step tables and their `*_index` order columns are unchanged. The dev seed ad
 | UC-DOC-create-use-case 4a, UC-DOC-edit-use-case 7a, not a rule | integration, `UseCaseTemplateFieldsIntegrationTest` | A feature's id among `businessRuleIds` gives 400 naming the id; on POST nothing is stored, on PUT the links and the version are unchanged |
 | A business rule from another team (create and edit) | integration, `UseCaseTemplateFieldsIntegrationTest` | 404 with the same message as an id that names nothing; no link is written |
 | `businessRuleIds` missing | integration, `UseCaseControllerTest` (`addUseCase_MissingField`, `updateUseCase_MissingField`) | 400, not 500, on POST and PUT |
+| `title` too long (4a, 7a) | integration, `UseCaseControllerTest` | 1,001 characters gives 400 keyed to `title` on create and edit (500 before); 1,000 saves |
 | `frequencyOfUse` too long (4a, 7a) | integration, `UseCaseTemplateFieldsIntegrationTest` | 256 characters gives 400 keyed to `frequencyOfUse`; 255 saves |
 | UC-DOC-edit-use-case, business rules changed | integration, `UseCaseTemplateFieldsIntegrationTest` | A dropped rule's link is deleted and the rule stays; a kept link keeps its id and created-by; an added rule is linked; the rule's `CONSTRAINS` link to a functional requirement and the use case's actor links are untouched |
 | UC-DOC-edit-use-case, text fields changed and cleared | integration, `UseCaseTemplateFieldsIntegrationTest` | Changed and emptied values are stored; the version increments |
@@ -787,3 +788,13 @@ All integration tests flush, clear, and read the database with native SQL, becau
 - **Leaving while a Lock request is in flight** leaves that lock held: the student clicks Lock, then another document section or use case before the reply arrives, so the leave check sees no lock to release, and the lock the server then grants waits out its expiry, as after a closed browser. Accepted: the window is the length of one request, and closing it would mean tracking the lock request as the save is tracked.
 - **The use case editor shows only "Expires at"**, without the document editor's hint line and expiry warning. A follow-up, not part of this redesign.
 - **The Home card names 15 minutes**, the default TTL. If a deployment sets another `ram.lock.default-lock-ttl`, the card is wrong there; the editor's hints name no number.
+
+## Pending redesign
+
+### UC-DOC-create-use-case
+
+- **Trigger and changes:** spec PR #226 (issue #225): a use case name is at most 1,000 characters (4a). `UseCaseDto.title` gains `@Size(max = 1000)`; it has none today, so a name past 255 reaches the column and fails as a 500. The column, the 400's message and the counter on the title field are the shared change in [art.md, Title length](art.md#title-length). No test asserts the old behavior.
+
+### UC-DOC-edit-use-case
+
+- **Trigger and changes:** as UC-DOC-create-use-case, refused as 7a. No test asserts the old behavior.
