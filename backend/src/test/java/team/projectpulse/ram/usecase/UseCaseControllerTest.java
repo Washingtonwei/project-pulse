@@ -1604,6 +1604,45 @@ class UseCaseControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addUseCase_Extension4a_TitleTooLong() throws Exception {
+        // A use case name is at most 1,000 characters (docs/design/art.md, Title length); past the old 255 it was a 500.
+        JSONObject refused = postUseCase(minimalUseCase(1L, new JSONArray()).put("title", "n".repeat(1001)), this.studentJohnToken);
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.INVALID_ARGUMENT);
+        assertThat(refused.getString("message")).isEqualTo("Use case title must be at most 1,000 characters.");
+        assertThat(refused.getJSONObject("data").getString("title")).isEqualTo("Use case title must be at most 1,000 characters.");
+
+        JSONObject saved = postUseCase(minimalUseCase(1L, new JSONArray()).put("title", "n".repeat(1000)), this.studentJohnToken);
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        assertThat(saved.getJSONObject("data").getString("title")).isEqualTo("n".repeat(1000));
+    }
+
+    @Test
+    void updateUseCase_Extension7a_TitleTooLong() throws Exception {
+        lockUseCase(1, 3, this.studentJohnToken);
+        JSONObject before = fetchUseCase(1, 3, this.studentJohnToken);
+
+        JSONObject refused = putUseCase(new JSONObject(before.toString()).put("title", "n".repeat(1001)));
+        assertThat(refused.getInt("code")).as(refused.toString()).isEqualTo(StatusCode.INVALID_ARGUMENT);
+        assertThat(refused.getString("message")).isEqualTo("Use case title must be at most 1,000 characters.");
+        assertThat(fetchUseCase(1, 3, this.studentJohnToken).getString("title")).isEqualTo(before.getString("title"));
+
+        JSONObject saved = putUseCase(new JSONObject(before.toString()).put("title", "n".repeat(1000)));
+        assertThat(saved.getBoolean("flag")).as(saved.toString()).isTrue();
+        assertThat(saved.getJSONObject("data").getString("title")).isEqualTo("n".repeat(1000));
+    }
+
+    // Use case 3 as the student edits it, holding its lock: the keys it was read with, so the save renames nothing.
+    private JSONObject putUseCase(JSONObject payload) throws Exception {
+        MvcResult result = this.mockMvc.perform(put(this.baseUrl + "/teams/1/use-cases/3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(TestKeys.fillUseCaseKeys(payload, "UC-create-use-case").toString())
+                        .accept(MediaType.APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, this.studentJohnToken))
+                .andReturn();
+        return new JSONObject(result.getResponse().getContentAsString());
+    }
+
+    @Test
     void addUseCase_WithoutTeamId() throws Exception {
         JSONObject payload = minimalUseCase(1L, new JSONArray());
         payload.remove("teamId");
