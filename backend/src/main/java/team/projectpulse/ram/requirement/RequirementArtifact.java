@@ -39,6 +39,8 @@ public class RequirementArtifact {
 
     // For GLOSSARY_TERM: term
     // For USE_CASE: use case name
+    // At most 1,000 characters for every type (V16; docs/design/art.md, Title length).
+    @Column(length = 1000)
     private String title;
 
     // For GLOSSARY_TERM: definition
