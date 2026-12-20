@@ -93,23 +93,26 @@
       </el-card>
     </div>
 
-    <el-dialog v-model="createDialogVisible" title="New Glossary Term" width="480px">
-      <el-form label-width="120px">
-        <el-form-item label="Term">
+    <!-- UC-GLO-create-term 4a and UC-GLO-rename-term 4b: each required field is marked and its error shown where it is
+         (4a1, 4b1). Each dialog mounts afresh on opening, so no error from the last opening shows. -->
+    <el-dialog v-model="createDialogVisible" title="New Glossary Term" width="480px" destroy-on-close>
+      <el-form ref="createForm" :model="newTerm" :rules="createRules" label-width="120px">
+        <el-form-item label="Term" prop="title">
           <el-input v-model="newTerm.title" placeholder="Term name" maxlength="1000" show-word-limit />
         </el-form-item>
-        <el-form-item label="Definition">
+        <el-form-item label="Definition" prop="content">
           <el-input v-model="newTerm.content" type="textarea" :autosize="{ minRows: 4 }" />
         </el-form-item>
         <!-- UC-GLO-create-term: the term's key, named by the student or suggested from the term and definition. -->
-        <el-form-item label="Key">
+        <el-form-item label="Key" prop="artifactKey">
           <ArtifactKeyField
             ref="createKeyField"
-            v-model="newTermKey"
+            v-model="newTerm.artifactKey"
             :team-id="effectiveTeamId"
             type="GLOSSARY_TERM"
             :title="newTerm.title"
             :content="newTerm.content"
+            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>
@@ -123,22 +126,23 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="renameDialogVisible" title="Rename Term" width="420px">
-      <el-form label-width="120px">
-        <el-form-item label="New term">
-          <el-input v-model="renameValue" placeholder="New term name" maxlength="1000" show-word-limit />
+    <el-dialog v-model="renameDialogVisible" title="Rename Term" width="420px" destroy-on-close>
+      <el-form ref="renameForm" :model="renameDraft" :rules="renameRules" label-width="120px">
+        <el-form-item label="New term" prop="title">
+          <el-input v-model="renameDraft.title" placeholder="New term name" maxlength="1000" show-word-limit />
         </el-form-item>
         <!-- UC-GLO-rename-term: renaming the term leaves its key alone; changing the slug here is a deliberate rename. -->
-        <el-form-item label="Key">
+        <el-form-item label="Key" prop="artifactKey">
           <ArtifactKeyField
             ref="renameKeyField"
-            v-model="renameKey"
+            v-model="renameDraft.artifactKey"
             :team-id="effectiveTeamId"
             type="GLOSSARY_TERM"
-            :title="renameValue"
+            :title="renameDraft.title"
             :content="currentTerm.content"
             :self-id="selectedTermId"
             :original-key="currentTerm.artifactKey ?? null"
+            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>
@@ -154,13 +158,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import type { ArtifactKeyHolder, RequirementArtifact } from '@/apis/ram/types'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
 import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
-import { slugOf, slugProblem } from '@/utils/artifactKeys'
+import { contentRule, keyRule, titleRule } from '@/utils/artifactFormRules'
 import {
   searchRequirementArtifacts,
   createGlossaryTerm,
@@ -207,17 +211,30 @@ const currentTerm = ref<RequirementArtifact>({
 
 const createDialogVisible = ref(false)
 const renameDialogVisible = ref(false)
-const newTerm = ref<RequirementArtifact>({
-  type: 'GLOSSARY_TERM',
-  title: '',
-  content: ''
-})
-const renameValue = ref('')
-// The keys the two dialogs edit (UC-GLO-create-term, UC-GLO-rename-term).
-const newTermKey = ref('')
-const renameKey = ref('')
+// What each dialog edits, one object each, so each is its el-form's model (UC-GLO-create-term, UC-GLO-rename-term).
+// The key is always a string here, never null, because the key field edits a string.
+const newTerm = ref<RequirementArtifact & { artifactKey: string }>(emptyNewTerm())
+const renameDraft = ref({ title: '', artifactKey: '' })
 const createKeyField = ref<InstanceType<typeof ArtifactKeyField>>()
 const renameKeyField = ref<InstanceType<typeof ArtifactKeyField>>()
+
+// The rules every artifact form shares (utils/artifactFormRules), in the glossary's words: a term's title is its
+// "Term" and its content its "Definition". The server's 400 is the backstop.
+const createForm = ref<FormInstance>()
+const createRules: FormRules = {
+  title: [{ ...titleRule, message: 'Term is required' }],
+  content: [{ ...contentRule, message: 'Definition is required' }],
+  artifactKey: [keyRule({ key: () => newTerm.value.artifactKey, type: () => 'GLOSSARY_TERM' })]
+}
+const renameForm = ref<FormInstance>()
+const renameRules: FormRules = {
+  title: [{ ...titleRule, message: 'Term is required' }],
+  artifactKey: [keyRule({ key: () => renameDraft.value.artifactKey, type: () => 'GLOSSARY_TERM' })]
+}
+
+function emptyNewTerm(): RequirementArtifact & { artifactKey: string } {
+  return { type: 'GLOSSARY_TERM', title: '', content: '', artifactKey: '' }
+}
 
 function goBack() {
   router.push({ name: 'ram-documents', query: ramQuery.value })
@@ -257,23 +274,19 @@ async function handleSelect(id: number) {
 }
 
 function openCreate() {
-  newTerm.value = { type: 'GLOSSARY_TERM', title: '', content: '' }
-  newTermKey.value = ''
+  newTerm.value = emptyNewTerm()
   createDialogVisible.value = true
 }
 
 async function createTerm() {
   if (!effectiveTeamId.value) return
-  if (!newTerm.value.title.trim() || !newTerm.value.content.trim()) {
-    ElMessage.warning('Term and definition are required')
-    return
-  }
-  if (!keyIsWellFormed(newTermKey.value)) return
+  // 4a: the term, the definition and the key's format, each error shown at its field.
+  if (!(await createForm.value?.validate().catch(() => false))) return
   saving.value = true
   try {
     // 4b: another artifact of the team holding the key, asked again now; the field shows it.
     if (await createKeyField.value?.recheck()) return
-    const payload = { ...newTerm.value, type: 'GLOSSARY_TERM', artifactKey: newTermKey.value }
+    const payload = { ...newTerm.value, type: 'GLOSSARY_TERM' }
     const result = await createGlossaryTerm(effectiveTeamId.value, payload)
     // The server sorts the list by term (UC-GLO-view-glossary), so "Sprint" lands between "Actor" and "Velocity".
     await loadGlossary()
@@ -290,18 +303,14 @@ async function createTerm() {
 }
 
 function openRename() {
-  renameValue.value = currentTerm.value.title || ''
-  renameKey.value = currentTerm.value.artifactKey ?? ''
+  renameDraft.value = { title: currentTerm.value.title || '', artifactKey: currentTerm.value.artifactKey ?? '' }
   renameDialogVisible.value = true
 }
 
 async function renameTerm() {
   if (!effectiveTeamId.value || !selectedTermId.value) return
-  if (!renameValue.value.trim()) {
-    ElMessage.warning('Term is required')
-    return
-  }
-  if (!keyIsWellFormed(renameKey.value)) return
+  // 4b: the new term and the key's format, each error shown at its field.
+  if (!(await renameForm.value?.validate().catch(() => false))) return
   const termId = selectedTermId.value
   saving.value = true
   try {
@@ -311,8 +320,8 @@ async function renameTerm() {
     // content goes along only because the request is validated as a whole; the rename stores the title and key alone.
     const payload = {
       type: 'GLOSSARY_TERM',
-      artifactKey: renameKey.value,
-      title: renameValue.value,
+      artifactKey: renameDraft.value.artifactKey,
+      title: renameDraft.value.title,
       content: currentTerm.value.content,
       notes: currentTerm.value.notes,
       version: currentTerm.value.version ?? null
@@ -328,8 +337,7 @@ async function renameTerm() {
     if (error?.response?.status === 409) {
       const current = await showCurrentTerm(termId)
       if (current) {
-        renameValue.value = current.title || ''
-        renameKey.value = current.artifactKey ?? ''
+        renameDraft.value = { title: current.title || '', artifactKey: current.artifactKey ?? '' }
       }
       warnStale(current, termId)
       return
@@ -338,13 +346,6 @@ async function renameTerm() {
   } finally {
     saving.value = false
   }
-}
-
-// 4a, 4b: the key's format, as the server checks it; the field already shows what is wrong.
-function keyIsWellFormed(key: string) {
-  const problem = slugProblem(slugOf(key, 'GLOSSARY_TERM'))
-  if (problem) ElMessage.warning(`Artifact key: ${problem}`)
-  return !problem
 }
 
 // 4b2, 4c: a held key's term is opened in the glossary itself; a holder of another type is named, since the glossary

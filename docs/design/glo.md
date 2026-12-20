@@ -83,6 +83,7 @@ The messages are the shared ones in [art.md, Refusals](art.md#refusals).
 
 ## Key decisions
 
+- **The create and rename dialogs mark their required fields (4a1, 4b1)** with the rules every artifact form shares ([art.md, Key decisions](art.md#key-decisions)), worded for the glossary: "Term is required", "Definition is required". The definition editor on the page is left as it is, a plain save whose 400 (6a) the toast shows.
 - **Renaming the term never renames the key on its own.** UC-GLO-rename-term asks for that: a key changes only when the student chooses to. Rejected: deriving the key from the term again on every rename, which would silently change a key that traceability views and free text already show.
 - **The rename sends the key every time.** One body shape, and the service compares it with the stored key, so an unchanged key is neither checked nor written. Rejected: an optional field, which makes a missing key ambiguous (keep it, or clear it).
 - **The service compares the version the student read, explicitly.** `@Version` alone checks against the version the service itself just loaded, so it never sees a teammate's earlier save. Rejected: mapping `version` in the converter, which also feeds the create routes (a non-null version makes Spring Data treat a new term as existing), and which the service would ignore anyway, since it copies fields onto the loaded term.
