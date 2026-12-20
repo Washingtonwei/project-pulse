@@ -24,6 +24,7 @@
           :type="draft.type"
           :title="draft.title"
           :content="draft.content"
+          checked-by-form
           @open-holder="useHolder"
         />
       </el-form-item>

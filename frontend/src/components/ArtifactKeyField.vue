@@ -21,7 +21,7 @@
       </template>
     </el-input>
     <div class="key-status">
-      <span v-if="slug && problem" class="key-error">{{ problem }}</span>
+      <span v-if="slug && problem && !checkedByForm" class="key-error">{{ problem }}</span>
       <span v-else-if="heldByAnother && holder">
         {{ key }} is already used by {{ holder.artifactKey
         }}<template v-if="holder.title">: {{ holder.title }}</template
@@ -81,6 +81,10 @@ const props = withDefaults(
     // A condition this row must not offer, such as the one a separate copy (6b3) replaces.
     noReuseOf?: number | null
     disabled?: boolean
+    // The el-form around the field checks the key's format with keyRule (utils/artifactFormRules) and shows the
+    // problem itself, so the field leaves it out: "Bad Key" is then told once, "Use lowercase letters, ...", not twice.
+    // Availability, the Suggest note and the rename reminder still show here.
+    checkedByForm?: boolean
   }>(),
   {
     title: '',
@@ -90,7 +94,8 @@ const props = withDefaults(
     compact: false,
     offerConditionReuse: false,
     noReuseOf: null,
-    disabled: false
+    disabled: false,
+    checkedByForm: false
   }
 )
 

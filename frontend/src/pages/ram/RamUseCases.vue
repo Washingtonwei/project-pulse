@@ -145,6 +145,7 @@
               :self-id="currentUseCase.id ?? null"
               :original-key="isNew ? null : originalUseCaseKey"
               :disabled="!canEdit"
+              checked-by-form
               @open-holder="openKeyHolder"
             />
           </el-form-item>

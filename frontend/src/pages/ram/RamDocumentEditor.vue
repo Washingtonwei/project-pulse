@@ -345,6 +345,7 @@
             :content="artifactDraft.content"
             :self-id="artifactDraft.id ?? null"
             :original-key="originalArtifactKey"
+            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>
