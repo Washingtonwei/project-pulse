@@ -275,8 +275,8 @@ async function createTerm() {
     if (await createKeyField.value?.recheck()) return
     const payload = { ...newTerm.value, type: 'GLOSSARY_TERM', artifactKey: newTermKey.value }
     const result = await createGlossaryTerm(effectiveTeamId.value, payload)
-    glossaryTerms.value.unshift(result.data)
-    filterList()
+    // The server sorts the list by term (UC-GLO-view-glossary), so "Sprint" lands between "Actor" and "Velocity".
+    await loadGlossary()
     selectedTermId.value = result.data.id || null
     currentTerm.value = result.data
     createDialogVisible.value = false
@@ -319,9 +319,8 @@ async function renameTerm() {
     }
     const result = await renameGlossaryTerm(effectiveTeamId.value, selectedTermId.value, payload)
     currentTerm.value = result.data
-    const idx = glossaryTerms.value.findIndex((term) => term.id === selectedTermId.value)
-    if (idx >= 0) glossaryTerms.value[idx] = result.data
-    filterList()
+    // A new name moves the term: "Actor" renamed "Work item" goes to the end, so the list is read again in order.
+    await loadGlossary()
     renameDialogVisible.value = false
     ElMessage.success('Glossary term renamed')
   } catch (error: any) {
