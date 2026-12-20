@@ -87,7 +87,18 @@
           description="Select a use case on the left or create a new one."
         />
 
-        <el-form v-else label-width="140px" class="usecase-form">
+        <!-- Extensions 4a and 7a: each required field is marked and its error shown where it is (4a1, 7a1); see
+             useCaseRules. A read-only use case shows no asterisks, since nothing can be entered. -->
+        <el-form
+          v-else
+          :key="useCaseFormKey"
+          ref="useCaseForm"
+          :model="currentUseCase"
+          :rules="useCaseRules"
+          :hide-required-asterisk="!canEdit"
+          label-width="140px"
+          class="usecase-form"
+        >
           <!-- Created By and Date Created come from the authorship metadata, never from the student
                (UC-DOC-view-use-case, FR-HIS-authorship-metadata). -->
           <div v-if="!isNew && currentUseCase.createdAt" class="authorship">
@@ -112,7 +123,7 @@
               <div v-if="lockInfo.reason">Reason: {{ lockInfo.reason }}</div>
             </template>
           </el-alert>
-          <el-form-item label="Title">
+          <el-form-item label="Title" prop="title">
             <el-input
               v-model="currentUseCase.title"
               placeholder="Use case title"
@@ -123,7 +134,7 @@
           </el-form-item>
           <!-- UC-DOC-create-use-case and UC-DOC-edit-use-case, "Artifact keys": the use case's own key, suggested from
                its name and description on request; editing it is a deliberate rename, under the use case lock. -->
-          <el-form-item label="Key">
+          <el-form-item label="Key" prop="artifactKey">
             <ArtifactKeyField
               ref="useCaseKeyField"
               v-model="useCaseKey"
@@ -137,7 +148,7 @@
               @open-holder="openKeyHolder"
             />
           </el-form-item>
-          <el-form-item label="Description">
+          <el-form-item label="Description" prop="description">
             <el-input
               v-model="currentUseCase.description"
               type="textarea"
@@ -145,7 +156,7 @@
               :disabled="!canEdit"
             />
           </el-form-item>
-          <el-form-item label="Trigger">
+          <el-form-item label="Trigger" prop="trigger">
             <el-input
               v-model="currentUseCase.trigger"
               type="textarea"
@@ -153,7 +164,7 @@
               :disabled="!canEdit"
             />
           </el-form-item>
-          <el-form-item label="Primary Actor">
+          <el-form-item label="Primary Actor" prop="primaryActorId">
             <el-select
               ref="primaryActorSelect"
               v-model="currentUseCase.primaryActorId"
@@ -530,7 +541,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { useUserInfoStore } from '@/stores/userInfo'
 import type { Student } from '@/apis/student/types'
 import {
@@ -544,6 +555,7 @@ import UseCaseConditionList from '@/components/UseCaseConditionList.vue'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
 import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
 import { compareArtifactKeys, slugOf, slugProblem } from '@/utils/artifactKeys'
+import { keyRule, titleRule } from '@/utils/artifactFormRules'
 import RequirementArtifactCreateDialog from '@/components/RequirementArtifactCreateDialog.vue'
 import RichTextField from '@/components/RichTextField.vue'
 import {
@@ -609,6 +621,24 @@ const postconditionOptions = ref<RequirementArtifact[]>([])
 
 // currentUseCase holds the full details of the currently selected use case for editing.
 const currentUseCase = ref<UseCase>(createEmptyUseCase())
+
+const useCaseForm = ref<FormInstance>()
+// Changed on every load and every New, so the form mounts afresh with the new use case. Clearing the errors instead
+// loses a race: switching from UC-submit-war to a new use case empties the key and the primary actor, and the key
+// field and the actor select each re-validate that change after any clearValidate, showing "Give it a name." and
+// "Choose a primary actor" before the student has typed. A component never validates on mount.
+const useCaseFormKey = ref(0)
+// UC-DOC-create-use-case 4a and UC-DOC-edit-use-case 7a: the fields the server requires, marked at their place before
+// any request; the title and key rules are the ones every artifact form shares (utils/artifactFormRules). The
+// conditions are rows the student adds, so validateUseCase checks them after these rules. The server's 400 is the
+// backstop.
+const useCaseRules: FormRules = {
+  title: [titleRule],
+  artifactKey: [keyRule({ key: () => currentUseCase.value.artifactKey, type: () => 'USE_CASE' })],
+  description: [{ required: true, whitespace: true, message: 'Description is required', trigger: 'blur' }],
+  trigger: [{ required: true, whitespace: true, message: 'Trigger is required', trigger: 'blur' }],
+  primaryActorId: [{ required: true, message: 'Choose a primary actor', trigger: 'change' }]
+}
 
 // activeStepIndex tracks which main step is currently active for editing. This allows us to show the step details in the sidebar and manage focus when adding new steps.
 const activeStepIndex = ref<number | null>(null)
@@ -733,7 +763,7 @@ function createEmptyUseCase(): UseCase {
     title: '',
     description: '',
     teamId: effectiveTeamId.value || 0,
-    primaryActorId: 0,
+    primaryActorId: null,
     secondaryActorIds: [],
     businessRuleIds: [],
     trigger: '',
@@ -784,7 +814,7 @@ watch(
   () => currentUseCase.value.primaryActorId,
   (primaryActorId) => {
     const secondaryActorIds = currentUseCase.value.secondaryActorIds
-    if (secondaryActorIds?.includes(primaryActorId)) {
+    if (primaryActorId != null && secondaryActorIds?.includes(primaryActorId)) {
       currentUseCase.value.secondaryActorIds = secondaryActorIds.filter((id) => id !== primaryActorId)
     }
   }
@@ -1005,6 +1035,7 @@ async function loadUseCase(useCaseId: number) {
   currentUseCase.value = normalizeUseCase(result.data)
   originalUseCaseKey.value = result.data.artifactKey ?? null
   savedSnapshot.value = formSnapshot(currentUseCase.value)
+  useCaseFormKey.value++
 }
 
 // When creating a new use case, we clear the selectedUseCaseId and set isNew to true. We also initialize currentUseCase with an empty use case object. This allows the form to be used for both creating new use cases and editing existing ones.
@@ -1016,6 +1047,7 @@ async function createNew() {
   currentUseCase.value = createEmptyUseCase()
   originalUseCaseKey.value = null
   activeStepIndex.value = null
+  useCaseFormKey.value++
 }
 
 // This function ensures that all optional fields in the use case have default values. This prevents issues with undefined values when rendering the form and allows us to work with a consistent data structure.
@@ -1181,36 +1213,17 @@ function closeExtensions(stepIndex: number) {
   openExtensionsMap.value = { ...openExtensionsMap.value, [stepIndex]: false }
 }
 
-function validateUseCase(): boolean {
-  if (!currentUseCase.value.title.trim()) {
-    ElMessage.warning('Title is required')
-    return false
-  }
-  if (!currentUseCase.value.description.trim()) {
-    ElMessage.warning('Description is required')
-    return false
-  }
-  if (!currentUseCase.value.trigger.trim()) {
-    ElMessage.warning('Trigger is required')
-    return false
-  }
-  if (!currentUseCase.value.primaryActorId) {
-    ElMessage.warning('Primary actor is required')
-    return false
-  }
+async function validateUseCase(): Promise<boolean> {
+  // Title, key, description, trigger and primary actor: each error is shown at its field (useCaseRules).
+  if (!(await useCaseForm.value?.validate().catch(() => false))) return false
   const blankCondition = [...(currentUseCase.value.preconditions || []), ...(currentUseCase.value.postconditions || [])]
     .some((condition) => condition.choosing || !condition.condition.trim())
   if (blankCondition) {
     ElMessage.warning('Every precondition and postcondition needs wording')
     return false
   }
-  // "Artifact keys" (4a, 7a): the use case's key, and each new condition's, in the format the server checks, and no key
-  // given to two new conditions. A held key is the server's to refuse, naming the holder.
-  const useCaseKeyProblem = slugProblem(slugOf(currentUseCase.value.artifactKey, 'USE_CASE'))
-  if (useCaseKeyProblem) {
-    ElMessage.warning(`Use case key: ${useCaseKeyProblem}`)
-    return false
-  }
+  // "Artifact keys" (4a, 7a): each new condition's key in the format the server checks, and no key given to two new
+  // conditions. A held key is the server's to refuse, naming the holder.
   for (const [list, label] of [
     [currentUseCase.value.preconditions, 'Precondition'],
     [currentUseCase.value.postconditions, 'Postcondition']
@@ -1261,7 +1274,7 @@ function saveUseCase(): Promise<boolean> {
 
 async function storeUseCase(): Promise<boolean> {
   if (!effectiveTeamId.value) return false
-  if (!validateUseCase()) return false
+  if (!(await validateUseCase())) return false
   if (!isNew.value && !holdsLock.value) {
     ElMessage.warning('Lock this use case before saving changes.')
     return false

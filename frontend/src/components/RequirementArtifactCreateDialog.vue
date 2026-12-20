@@ -1,6 +1,6 @@
 <template>
   <el-dialog v-model="visible" :title="dialogTitle" width="560px" @open="reset">
-    <el-form ref="formRef" :model="draft" :rules="rules" label-width="100px">
+    <el-form :key="formKey" ref="formRef" :model="draft" :rules="rules" label-width="100px">
       <!-- UC-ART-create-artifact step 2: the caller fixes which types may be created here. One type needs no
            choice; otherwise none is preselected, because an artifact's type can never be changed afterwards. -->
       <el-form-item v-if="types.length > 1" label="Type" prop="type">
@@ -72,7 +72,7 @@ import {
 } from '@/apis/ram'
 import type { ArtifactKeyHolder, RequirementArtifact } from '@/apis/ram/types'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
-import { slugOf, slugProblem } from '@/utils/artifactKeys'
+import { contentRule, keyRule, titleRule, typeRule } from '@/utils/artifactFormRules'
 
 // The most possible duplicates listed, as in the document editor.
 const DUPLICATE_MATCH_LIMIT = 5
@@ -104,23 +104,18 @@ const duplicateMatches = ref<RequirementArtifact[]>([])
 // The type and title the duplicate search last ran for: confirming again with both unchanged creates anyway (5a2).
 const duplicateCheckedFor = ref<string | null>(null)
 const busy = ref(false)
+// Changed on every opening, so the form mounts afresh with the reset draft. Clearing the errors instead loses a race:
+// emptying a key the last opening left, "export-csv", makes the key field re-validate after the clear and show
+// "Give it a name." before the student has typed. A component never validates on mount.
+const formKey = ref(0)
 
 // Extension 4a: each required field is marked where it is, so the error has a location (4a1). The server's 400 is
 // the backstop.
 const rules: FormRules = {
-  type: [{ required: true, message: 'Choose a type', trigger: 'change' }],
-  title: [{ required: true, whitespace: true, message: 'Title is required', trigger: 'blur' }],
-  content: [{ required: true, whitespace: true, message: 'Content is required', trigger: 'blur' }],
-  // The key's format, as the server checks it (4a): a slug of lowercase letters, digits and single hyphens.
-  artifactKey: [
-    {
-      validator: (_rule, _value, callback) => {
-        const problem = slugProblem(slugOf(draft.artifactKey, draft.type))
-        callback(problem ? new Error(problem) : undefined)
-      },
-      trigger: 'change'
-    }
-  ]
+  type: [typeRule],
+  title: [titleRule],
+  content: [contentRule],
+  artifactKey: [keyRule({ key: () => draft.artifactKey, type: () => draft.type })]
 }
 
 const dialogTitle = computed(() =>
@@ -143,7 +138,7 @@ function reset() {
   draft.artifactKey = ''
   duplicateMatches.value = []
   duplicateCheckedFor.value = null
-  formRef.value?.clearValidate()
+  formKey.value++
 }
 
 // A warning shown for one type and title no longer applies once either changes: clear it, so the button reads Create

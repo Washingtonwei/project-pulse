@@ -301,7 +301,8 @@ export interface UseCase {
   title: string
   description: string
   teamId: number
-  primaryActorId: number
+  // null on a new use case until the student picks one; the server refuses a save without it.
+  primaryActorId: number | null
   secondaryActorIds?: number[]
   // The business rules that constrain this use case: CONSTRAINS links from each rule (BR-use-case-business-rules).
   // Required by the server; send [] for none.
