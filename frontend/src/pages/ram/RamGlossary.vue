@@ -112,7 +112,6 @@
             type="GLOSSARY_TERM"
             :title="newTerm.title"
             :content="newTerm.content"
-            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>
@@ -142,7 +141,6 @@
             :content="currentTerm.content"
             :self-id="selectedTermId"
             :original-key="currentTerm.artifactKey ?? null"
-            checked-by-form
             @open-holder="openHolder"
           />
         </el-form-item>

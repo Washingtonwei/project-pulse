@@ -21,8 +21,7 @@
       </template>
     </el-input>
     <div class="key-status">
-      <span v-if="slug && problem && !checkedByForm" class="key-error">{{ problem }}</span>
-      <span v-else-if="heldByAnother && holder">
+      <span v-if="heldByAnother && holder">
         {{ key }} is already used by {{ holder.artifactKey
         }}<template v-if="holder.title">: {{ holder.title }}</template
         >.
@@ -46,6 +45,8 @@
 // docs/design/art.md, "Artifact keys"): the requirement artifact dialogs, the glossary's create and rename dialogs,
 // the use case form, and a new condition's row. It shows the type's fixed prefix and a box for the slug, suggests a
 // slug only when the student presses Suggest, and tells her whether another artifact of her team already holds the key.
+// The key's format is not shown here: every form that holds the field checks it with keyRule (utils/artifactFormRules)
+// and shows the problem under the field, so "Bad Key" is told once. A malformed key is not asked about either.
 //
 // v-model is the full key. For a functional requirement whose student types "export-csv", the parent's model becomes
 // "FR-export-csv"; an empty slug makes it "". The availability line asks the server after each pause in typing:
@@ -81,10 +82,6 @@ const props = withDefaults(
     // A condition this row must not offer, such as the one a separate copy (6b3) replaces.
     noReuseOf?: number | null
     disabled?: boolean
-    // The el-form around the field checks the key's format with keyRule (utils/artifactFormRules) and shows the
-    // problem itself, so the field leaves it out: "Bad Key" is then told once, "Use lowercase letters, ...", not twice.
-    // Availability, the Suggest note and the rename reminder still show here.
-    checkedByForm?: boolean
   }>(),
   {
     title: '',
@@ -94,8 +91,7 @@ const props = withDefaults(
     compact: false,
     offerConditionReuse: false,
     noReuseOf: null,
-    disabled: false,
-    checkedByForm: false
+    disabled: false
   }
 )
 
@@ -241,10 +237,6 @@ defineExpose({ recheck })
 
 .compact .key-status {
   min-height: 0;
-}
-
-.key-error {
-  color: var(--el-color-danger);
 }
 
 .key-free {

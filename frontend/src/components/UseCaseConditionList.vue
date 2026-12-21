@@ -9,32 +9,35 @@
         <!-- The display number is this condition's position in this use case; the artifact key is its own. -->
         <span class="condition-number">{{ numberPrefix }}-{{ index + 1 }}</span>
 
-        <!-- A row just added: pick one of the team's conditions, or type a new one. -->
-        <el-select
-          v-if="condition.choosing"
-          class="condition-picker"
-          filterable
-          allow-create
-          default-first-option
-          :placeholder="`Choose one of the team's ${label}s, or type a new one`"
-          :disabled="!canEdit"
-          @change="(value: number | string) => choose(index, value)"
-        >
-          <el-option
-            v-for="option in availableOptions"
-            :key="option.id"
-            :label="optionLabel(option)"
-            :value="option.id as number"
-          />
-        </el-select>
+        <!-- 4a1, 7a1: a row left empty is marked here, under the row, by the form around the list. -->
+        <el-form-item class="condition-field" :prop="`${field}.${index}.condition`" :rules="wordingRules">
+          <!-- A row just added: pick one of the team's conditions, or type a new one. -->
+          <el-select
+            v-if="condition.choosing"
+            class="condition-picker"
+            filterable
+            allow-create
+            default-first-option
+            :placeholder="`Choose one of the team's ${label}s, or type a new one`"
+            :disabled="!canEdit"
+            @change="(value: number | string) => choose(index, value)"
+          >
+            <el-option
+              v-for="option in availableOptions"
+              :key="option.id"
+              :label="optionLabel(option)"
+              :value="option.id as number"
+            />
+          </el-select>
 
-        <!-- A chosen row. Read-only once it names a stored condition (it has an id); only a new row can be typed into. -->
-        <el-input
-          v-else
-          v-model="condition.condition"
-          placeholder="Condition"
-          :disabled="!canEdit || isStored(condition)"
-        />
+          <!-- A chosen row. Read-only once it names a stored condition (it has an id); only a new row can be typed into. -->
+          <el-input
+            v-else
+            v-model="condition.condition"
+            placeholder="Condition"
+            :disabled="!canEdit || isStored(condition)"
+          />
+        </el-form-item>
 
         <span v-if="condition.artifactKey" class="condition-key">{{ condition.artifactKey }}</span>
 
@@ -57,7 +60,12 @@
       <!-- UC-DOC-create-use-case "Artifact keys": a new condition gets its key on its own row, named by the student or
            suggested from its wording. A held key that belongs to a condition of this kind offers that condition
            instead (4b1, 7b1), except the one a separate copy replaces, which would undo the copy. -->
-      <div v-if="isNew(condition)" class="condition-key-row">
+      <el-form-item
+        v-if="isNew(condition)"
+        class="condition-field condition-key-row"
+        :prop="`${field}.${index}.artifactKey`"
+        :rules="keyRules(condition)"
+      >
         <ArtifactKeyField
           :model-value="condition.artifactKey ?? ''"
           compact
@@ -70,7 +78,7 @@
           @update:model-value="(key: string) => (condition.artifactKey = key)"
           @use-condition="(holder: ArtifactKeyHolder) => useExisting(index, holder)"
         />
-      </div>
+      </el-form-item>
 
       <!-- Extension 6b1: a stored condition is read-only here; a shared one also says which other use cases
            reference it. -->
@@ -101,13 +109,22 @@
 // sent with a stored condition, so this list only keeps the editor from offering a change that would be dropped. To
 // reword one for this use case, the student makes a separate copy (extension 6b3), which is a new row and can be typed
 // into until the save.
-import { computed } from 'vue'
+//
+// The list sits inside an el-form whose model is the use case, and each row's wording and new key are form items, so an
+// error shows under its row (4a1, 7a1). A form item's prop is a path into the use case, such as
+// "preconditions.1.condition". Rows are keyed by identity (rowKey), so a row that moves keeps its form item and its
+// message: an empty PRE-2 moved up shows "Type a precondition or choose one" as PRE-1, and the path follows it.
+import { computed, inject, watch } from 'vue'
+import { formContextKey, type FormItemRule } from 'element-plus'
 import { findRequirementArtifactById } from '@/apis/ram'
 import type { ArtifactKeyHolder, Condition, RequirementArtifact } from '@/apis/ram/types'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
+import { keyRule } from '@/utils/artifactFormRules'
 
 const props = defineProps<{
   kind: 'PRECONDITION' | 'POSTCONDITION'
+  // The use case's field this list edits, which starts each form item's prop path.
+  field: 'preconditions' | 'postconditions'
   // The team's conditions of this kind, offered by the picker.
   options: RequirementArtifact[]
   canEdit: boolean
@@ -126,6 +143,52 @@ const conditions = computed<Condition[]>({
 
 const label = computed(() => (props.kind === 'PRECONDITION' ? 'precondition' : 'postcondition'))
 const numberPrefix = computed(() => (props.kind === 'PRECONDITION' ? 'PRE' : 'POST'))
+
+// 4a, 7a: every row needs wording; a row whose picker was never used has none.
+const wordingRules = computed<FormItemRule[]>(() => [
+  {
+    required: true,
+    whitespace: true,
+    message: `Type a ${label.value} or choose one`,
+    trigger: 'blur'
+  }
+])
+
+// "Artifact keys" (4a, 7a): a new row's key in the format the server checks, and not the key of another new row of this
+// list. The message names no row number, which a move would make wrong: two new postconditions both keyed
+// POST-order-paid both show "Another new postcondition has this key". The rules read the row itself, not its position.
+function keyRules(condition: Condition): FormItemRule[] {
+  return [
+    keyRule({ key: () => condition.artifactKey, type: () => props.kind }),
+    {
+      validator: (_rule, _value, callback) => {
+        const key = condition.artifactKey
+        const repeated =
+          !!key && conditions.value.some((other) => other !== condition && isNew(other) && other.artifactKey === key)
+        callback(repeated ? new Error(`Another new ${label.value} has this key`) : undefined)
+      },
+      trigger: 'change'
+    }
+  ]
+}
+
+// A shared key involves two rows, but a form item checks only itself when its own key changes. So when any new row's
+// key changes, or a row is added, moved or removed, every new row with a key is checked again. Two new postconditions
+// keyed POST-order-paid both show "Another new postcondition has this key"; renaming the second to POST-order-shipped
+// clears the first row's message too, and typing a third row's key to POST-order-paid marks the first again. A row
+// with an empty key box is never checked here, so "Give it a name." waits for Save. The check runs after the DOM
+// update (flush 'post'), when each moved row's form item already has its new path.
+const form = inject(formContextKey, undefined)
+watch(
+  () => conditions.value.map((condition) => (isNew(condition) ? (condition.artifactKey ?? '') : null)),
+  (keys) => {
+    const keyed = keys.flatMap((key, index) => (key ? [`${props.field}.${index}.artifactKey`] : []))
+    // An empty list would make validateField check every field of the form.
+    if (!form || keyed.length === 0) return
+    form.validateField(keyed).catch(() => undefined)
+  },
+  { flush: 'post' }
+)
 
 // The picker hides conditions already in this list, since the server refuses a repeated one.
 const availableOptions = computed(() => {
@@ -282,6 +345,15 @@ function makeSeparateCopy(index: number) {
 
 .condition-key-row {
   margin: 4px 0 0 64px;
+}
+
+/* A row's form items take no room of their own until one shows an error, which then gets the space under it. */
+.condition-field {
+  margin-bottom: 0;
+}
+
+.condition-field.is-error {
+  margin-bottom: 18px;
 }
 
 .condition-note {

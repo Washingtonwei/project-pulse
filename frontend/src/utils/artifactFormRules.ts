@@ -1,5 +1,6 @@
 // The el-form rules every requirement artifact form shares: the requirement dialog of the document editor, the create
-// dialog an actor or business rule picker opens, the use case form, and the glossary's create and rename dialogs.
+// dialog an actor or business rule picker opens, the use case form and its new condition rows, and the glossary's
+// create and rename dialogs.
 // Extension 4a1 of UC-ART-create-artifact and UC-DOC-create-use-case asks for the nature and location of an input
 // error, so each required field is marked with an asterisk from the start and its error shows under it. The server's
 // 400 is the backstop. Design: docs/design/art.md, Key decisions, "Required fields are marked at their place".

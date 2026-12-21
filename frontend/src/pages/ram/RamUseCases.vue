@@ -145,7 +145,6 @@
               :self-id="currentUseCase.id ?? null"
               :original-key="isNew ? null : originalUseCaseKey"
               :disabled="!canEdit"
-              checked-by-form
               @open-holder="openKeyHolder"
             />
           </el-form-item>
@@ -259,23 +258,29 @@
         />
 
         <template v-if="isNew || selectedUseCaseId">
-          <el-divider>Preconditions</el-divider>
-          <UseCaseConditionList
-            v-model="currentUseCase.preconditions"
-            kind="PRECONDITION"
-            :options="preconditionOptions"
-            :can-edit="canEdit"
-            :team-id="effectiveTeamId"
-          />
+          <!-- 4a1, 7a1: each condition row's error shows under the row. A form of its own, so the steps and
+               extensions below stay outside any form; it remounts with the use case form (useCaseFormKey). -->
+          <el-form :key="useCaseFormKey" ref="conditionForm" :model="currentUseCase" @submit.prevent>
+            <el-divider>Preconditions</el-divider>
+            <UseCaseConditionList
+              v-model="currentUseCase.preconditions"
+              kind="PRECONDITION"
+              field="preconditions"
+              :options="preconditionOptions"
+              :can-edit="canEdit"
+              :team-id="effectiveTeamId"
+            />
 
-          <el-divider>Postconditions</el-divider>
-          <UseCaseConditionList
-            v-model="currentUseCase.postconditions"
-            kind="POSTCONDITION"
-            :options="postconditionOptions"
-            :can-edit="canEdit"
-            :team-id="effectiveTeamId"
-          />
+            <el-divider>Postconditions</el-divider>
+            <UseCaseConditionList
+              v-model="currentUseCase.postconditions"
+              kind="POSTCONDITION"
+              field="postconditions"
+              :options="postconditionOptions"
+              :can-edit="canEdit"
+              :team-id="effectiveTeamId"
+            />
+          </el-form>
 
           <el-divider>Main Steps</el-divider>
           <div class="steps">
@@ -555,7 +560,7 @@ import {
 import UseCaseConditionList from '@/components/UseCaseConditionList.vue'
 import ArtifactKeyField from '@/components/ArtifactKeyField.vue'
 import ArtifactSidebarList from '@/components/ArtifactSidebarList.vue'
-import { compareArtifactKeys, slugOf, slugProblem } from '@/utils/artifactKeys'
+import { compareArtifactKeys } from '@/utils/artifactKeys'
 import { keyRule, titleRule } from '@/utils/artifactFormRules'
 import RequirementArtifactCreateDialog from '@/components/RequirementArtifactCreateDialog.vue'
 import RichTextField from '@/components/RichTextField.vue'
@@ -624,6 +629,8 @@ const postconditionOptions = ref<RequirementArtifact[]>([])
 const currentUseCase = ref<UseCase>(createEmptyUseCase())
 
 const useCaseForm = ref<FormInstance>()
+// The preconditions and postconditions, whose rows carry their own rules (UseCaseConditionList).
+const conditionForm = ref<FormInstance>()
 // Changed on every load and every New, so the form mounts afresh with the new use case. Clearing the errors instead
 // loses a race: switching from UC-submit-war to a new use case empties the key and the primary actor, and the key
 // field and the actor select each re-validate that change after any clearValidate, showing "Give it a name." and
@@ -631,8 +638,7 @@ const useCaseForm = ref<FormInstance>()
 const useCaseFormKey = ref(0)
 // UC-DOC-create-use-case 4a and UC-DOC-edit-use-case 7a: the fields the server requires, marked at their place before
 // any request; the title and key rules are the ones every artifact form shares (utils/artifactFormRules). The
-// conditions are rows the student adds, so validateUseCase checks them after these rules. The server's 400 is the
-// backstop.
+// condition rows are checked by their own form, conditionForm. The server's 400 is the backstop.
 const useCaseRules: FormRules = {
   title: [titleRule],
   artifactKey: [keyRule({ key: () => currentUseCase.value.artifactKey, type: () => 'USE_CASE' })],
@@ -1215,38 +1221,14 @@ function closeExtensions(stepIndex: number) {
 }
 
 async function validateUseCase(): Promise<boolean> {
-  // Title, key, description, trigger and primary actor: each error is shown at its field (useCaseRules).
-  if (!(await useCaseForm.value?.validate().catch(() => false))) return false
-  const blankCondition = [...(currentUseCase.value.preconditions || []), ...(currentUseCase.value.postconditions || [])]
-    .some((condition) => condition.choosing || !condition.condition.trim())
-  if (blankCondition) {
-    ElMessage.warning('Every precondition and postcondition needs wording')
-    return false
-  }
-  // "Artifact keys" (4a, 7a): each new condition's key in the format the server checks, and no key given to two new
-  // conditions. A held key is the server's to refuse, naming the holder.
-  for (const [list, label] of [
-    [currentUseCase.value.preconditions, 'Precondition'],
-    [currentUseCase.value.postconditions, 'Postcondition']
-  ] as const) {
-    const seen = new Map<string, number>()
-    for (const [index, condition] of (list || []).entries()) {
-      if (condition.id != null) continue
-      const position = index + 1
-      const problem = slugProblem(slugOf(condition.artifactKey, condition.type))
-      if (problem) {
-        ElMessage.warning(`${label} ${position} key: ${problem}`)
-        return false
-      }
-      const earlier = seen.get(condition.artifactKey ?? '')
-      if (earlier) {
-        ElMessage.warning(`${label} ${position} has the same artifact key as ${label.toLowerCase()} ${earlier}.`)
-        return false
-      }
-      seen.set(condition.artifactKey ?? '', position)
-    }
-  }
-  return true
+  // Title, key, description, trigger and primary actor (useCaseRules), and each condition row's wording and new key
+  // (UseCaseConditionList), each error shown at its field. Both forms are checked before deciding, so an empty title
+  // and an empty precondition are shown together, not one per Save.
+  const [fieldsValid, conditionsValid] = await Promise.all([
+    useCaseForm.value?.validate().catch(() => false),
+    conditionForm.value ? conditionForm.value.validate().catch(() => false) : true
+  ])
+  return !!fieldsValid && !!conditionsValid
 }
 
 // 4b2: the artifact holding the use case's key. A use case is opened in place of this one; anything else is named,
