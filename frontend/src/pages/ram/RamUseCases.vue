@@ -170,7 +170,7 @@
               v-model="currentUseCase.primaryActorId"
               filterable
               :filter-method="(query: string) => (actorQuery.primary = query)"
-              placeholder="Select primary actor"
+              placeholder="Type to search or create the primary actor"
               :disabled="!canEdit"
               @visible-change="(open: boolean) => !open && (actorQuery.primary = '')"
             >
@@ -180,11 +180,15 @@
                 :label="formatActorLabel(actor)"
                 :value="actor.id"
               />
-              <!-- Extension 3a / 6c: below the matches, so the student sees them before she creates one. -->
+              <!-- Extension 3a / 6c: below the matches, so the student sees them before she creates one. Before she
+                   types, a hint (not a button) tells her how to add a missing actor, so she still searches first. -->
               <template v-if="canEdit && offersCreate(actorQuery.primary)" #footer>
                 <el-button link type="primary" @mousedown.prevent @click="openActorDialog('primary')">
                   Create "{{ actorQuery.primary.trim() }}"...
                 </el-button>
+              </template>
+              <template v-else-if="canEdit && !actorQuery.primary.trim()" #footer>
+                <el-text type="info" size="small">Don't see it? Type a name to create a new actor.</el-text>
               </template>
             </el-select>
           </el-form-item>
@@ -195,7 +199,7 @@
               multiple
               filterable
               :filter-method="(query: string) => (actorQuery.secondary = query)"
-              placeholder="Select secondary actors"
+              placeholder="Type to search or create secondary actors"
               :disabled="!canEdit"
               @visible-change="(open: boolean) => !open && (actorQuery.secondary = '')"
             >
@@ -209,6 +213,9 @@
                 <el-button link type="primary" @mousedown.prevent @click="openActorDialog('secondary')">
                   Create "{{ actorQuery.secondary.trim() }}"...
                 </el-button>
+              </template>
+              <template v-else-if="canEdit && !actorQuery.secondary.trim()" #footer>
+                <el-text type="info" size="small">Don't see it? Type a name to create a new actor.</el-text>
               </template>
             </el-select>
           </el-form-item>
@@ -497,7 +504,7 @@
             multiple
             filterable
             :filter-method="(query: string) => (ruleQuery = query)"
-            placeholder="Select business rules"
+            placeholder="Type to search or create business rules"
             class="business-rule-select"
             :disabled="!canEdit"
             @visible-change="(open: boolean) => !open && (ruleQuery = '')"
@@ -513,6 +520,9 @@
               <el-button link type="primary" @mousedown.prevent @click="openRuleDialog">
                 Create "{{ ruleQuery.trim() }}"...
               </el-button>
+            </template>
+            <template v-else-if="canEdit && !ruleQuery.trim()" #footer>
+              <el-text type="info" size="small">Don't see it? Type a name to create a new business rule.</el-text>
             </template>
           </el-select>
 
